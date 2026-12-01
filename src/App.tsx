@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { Food } from './Food';
-import { ingredients, items, recipes, tabs, targetNames } from './catalogue';
+import { breadSections, ingredients, items, recipes, tabs, targetNames } from './catalogue';
 import type { Ingredient, Measure, Recipe, Tab, Target } from './catalogue';
-import { expectedPack, grade, latest, newBoard, newHistory, nextReview, pending, record, units } from './game';
+import { grade, latest, newBoard, newHistory, nextReview, pending, record, units } from './game';
 import type { Board, History, Issue, Mode, Placement } from './game';
 import { LibraryPanel, StatsPanel } from './Panels';
 
@@ -16,7 +16,16 @@ const fresh = (): Station => ({history:newHistory(),edited:{},order:recipes.map(
 function restore(): Station {
   try {
     const saved = localStorage.getItem(progressKey);
-    return saved ? {...fresh(),...JSON.parse(saved)} : fresh();
+    if (!saved) return fresh();
+    const old = {...fresh(), ...JSON.parse(saved)} as Station;
+    // Existing players may have been wrongly marked as failed solely because
+    // ketchup was placed before moutarde, or because packaging was not selected.
+    const attempts = (old.history?.attempts ?? []).map(attempt => ({
+      ...attempt,
+      issues: attempt.issues.filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging'),
+    }));
+    const correctedHistory = {...old.history, attempts, reviewQueue: old.history.reviewQueue || []};
+    return {...old, history: nextReview(correctedHistory, old.order)};
   } catch { return fresh(); }
 }
 type Drag = {id:string; pointer:number; x:number; y:number; startedX:number; startedY:number; active:boolean; over:string | null};
@@ -40,7 +49,6 @@ export function App() {
   const [practice,setPractice] = useState<string|null>(null);
   const [receipt,setReceipt] = useState<Receipt|null>(null);
   const [panel,setPanel] = useState<'library'|'stats'|null>(null);
-  const [service,setService] = useState<'takeout'|'here'>('takeout');
   const [timed,setTimed] = useState(false);
   const [started,setStarted] = useState<number|null>(null);
   const [seconds,setSeconds] = useState(90);
@@ -61,7 +69,7 @@ export function App() {
   const recipe = receipt?.recipe ?? (practice ? all.find(r=>r.id===practice) : queue[0]);
   const orderNumber = receipt?.number ?? history.attempts.length + 1;
   const sharing = recipe?.breadType === null;
-  const targets: Target[] = sharing ? ['tray'] : board.bread==='mac' ? ['bottom','middle','top'] : ['bottom','top'];
+  const targets: Target[] = sharing ? ['tray'] : breadSections(board.bread || (recipe?.breadType==='mac' ? 'mac' : 'reg'));
   const inFlight = Boolean(recipe && !receipt);
   const completion = Math.round((all.length-first.length) / all.length * 100);
   const chose = selected ? items[selected] : null;
@@ -111,17 +119,15 @@ export function App() {
     if (!inFlight) return;
     const item = items[id];
     if (item.tab==='Pain') {
-      if (sharing || board.closed) return;
-      if (board.bread===id) {setTab('Sauces'); return;}
+      if (sharing) return;
+      if (board.bread===id) {setTab('Sauces'); setNotice(id==='mac' ? '3 pièces ouvertes : talon, tranche intermédiaire et couronne.' : 'Pain déjà choisi.'); return;}
       if (board.placed.length) {
         setNotice('Annule ou retire les couches avant de changer de pain.');
         return;
       }
       updateBoard({...board,bread:id}); setSelected(null); setTab('Sauces');
-    } else if (item.tab==='Emballage') {
-      updateBoard({...board,packaging:id,closed:false}); setSelected(null);
+      setNotice(id==='mac' ? '3 pièces ouvertes : talon, tranche intermédiaire et couronne.' : 'Pain ouvert : choisis les ingrédients.');
     } else {
-      if (board.closed) {setNotice('Rouvre l’emballage pour continuer.'); return;}
       setSelected(id); setQuantity(1);
       const knownMeasure = recipe?.steps.find(s=>s.ingredientId===id)?.measurement;
       setMeasure(knownMeasure ?? (item.tab==='Sauces' ? 'application' : 'piece'));
@@ -129,7 +135,7 @@ export function App() {
   }
   function canPlace(id:string, target:Target) {
     const item = items[id];
-    return inFlight && !board.closed && (sharing ? target==='tray' : target!=='tray') &&
+    return inFlight && (sharing ? target==='tray' : target!=='tray') &&
       (item.tab==='Pain' ? !sharing : target==='tray' || Boolean(board.bread));
   }
   function place(id:string,target:Target,at?:{x:number;y:number}) {
@@ -139,7 +145,6 @@ export function App() {
     }
     const item = items[id];
     if (item.tab==='Pain') {select(id); return;}
-    if (item.tab==='Emballage') return;
     if (board.placed.length >= 100) {setNotice('Retire quelques couches avant d’en ajouter.'); return;}
     const configured = recipe?.steps.find(s=>s.ingredientId===id)?.measurement;
     const defaultMeasure = configured ?? (item.tab==='Sauces' ? 'application' : 'piece');
@@ -152,7 +157,7 @@ export function App() {
     return document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-drop]') ?? null;
   }
   function pointerDown(event:ReactPointerEvent,id:string) {
-    if (!inFlight || !event.isPrimary || event.button!==0 || items[id].tab==='Emballage') return;
+    if (!inFlight || !event.isPrimary || event.button!==0) return;
     drag.current = emptyDrag(id,event);
     event.currentTarget.setPointerCapture(event.pointerId);
   }
@@ -185,21 +190,20 @@ export function App() {
     if (Date.now()>=suppressClick.current) select(id);
   }
   function submit() {
-    if (!recipe || !inFlight || !board.closed) return;
-    const issues=grade(recipe,board,service);
+    if (!recipe || !inFlight) return;
+    const issues=grade(recipe,board);
     setReceipt({recipe,issues,number:orderNumber});
     setStation(s=>({...s,history:record(s.history,recipe,issues,mode)}));
   }
   function tile(item:Ingredient,quick=false) {
-    const canDrag = item.tab!=='Emballage';
     const count = board.placed.filter(p=>p.id===item.id).reduce((n,p)=>n+p.quantity,0);
-    return <button key={item.id} type="button" className={`tile${quick?' quick-tile':''}`} aria-pressed={selected===item.id || board.bread===item.id || board.packaging===item.id}
-      onClick={()=>selectFromClick(item.id)} disabled={!inFlight || (board.closed && canDrag)} data-item={item.id}>
-      <span className={`food-thumb ${canDrag?'grip':''}`} onPointerDown={e=>pointerDown(e,item.id)} onPointerMove={pointerMove}
+    return <button key={item.id} type="button" className={`tile${quick?' quick-tile':''}`} aria-pressed={selected===item.id || board.bread===item.id}
+      onClick={()=>selectFromClick(item.id)} disabled={!inFlight} data-item={item.id}>
+      <span className="food-thumb grip" onPointerDown={e=>pointerDown(e,item.id)} onPointerMove={pointerMove}
         onPointerUp={end=>endDrag(end)} onPointerCancel={end=>endDrag(end,true)} onLostPointerCapture={end=>endDrag(end,true)}>
         <Food id={item.id}/>
       </span>
-      <span>{item.name}</span>
+      <span>{item.name}{item.id==='mac' && <small className="three-parts-label">3 pièces</small>}</span>
       {item.group?.startsWith('Bœuf') && <small>{item.group.split(' · ')[1]}</small>}
       {station.arabic && item.ar && <small lang="ar" dir="rtl">{item.ar}</small>}
       {count>0 && <span className="badge" aria-label={`Quantité posée ${count}`}>{count}</span>}
@@ -210,10 +214,10 @@ export function App() {
     const count=parts.reduce((n,p)=>n+(p.measure==='grams' ? 1 : p.quantity),0);
     return <div key={target} className={`drop ${target} ${ghost?.over===target?'over':''}`}>
       <button type="button" className={`surface ${board.bread || sharing ? 'has-base' : ''}`} data-drop={target} aria-label={targetNames[target]}
-        disabled={!inFlight || board.closed} onClick={()=>{if(Date.now()>=suppressClick.current) selected ? place(selected,target) : setDetail(detail===target ? null : target);}}>
+        disabled={!inFlight} onClick={()=>{if(Date.now()>=suppressClick.current) selected ? place(selected,target) : setDetail(detail===target ? null : target);}}>
         {!board.bread && !sharing && <span className="empty-ring"><Icon name="plus"/></span>}
         {board.bread && <span className="food-layer bun"><Food id={board.bread} half={target} expanded/></span>}
-        {sharing && <span className="food-layer tray-base"><Food id={board.packaging==='trayShare'?'trayShare':'boxShare'}/></span>}
+        {sharing && <span className="food-layer tray-base"><Food id="boxShare"/></span>}
         {parts.flatMap((part,index)=>{
           const copies=part.measure==='grams' ? 1 : Math.min(part.quantity,sharing ? 20 : 6);
           return Array.from({length:copies},(_,copy)=>{
@@ -228,7 +232,7 @@ export function App() {
           });
         })}
       </button>
-      <button type="button" className="zone-label" disabled={!parts.length || board.closed || !inFlight} onClick={()=>setDetail(detail===target?null:target)}
+      <button type="button" className="zone-label" disabled={!parts.length || !inFlight} onClick={()=>setDetail(detail===target?null:target)}
         aria-expanded={detail===target}>{targetNames[target]}{count>0 && ` · ${count}`}</button>
     </div>;
   }
@@ -242,7 +246,7 @@ export function App() {
     </header>
     <nav className="modes" aria-label="Mode d’entraînement">
       {(Object.keys(modes) as Mode[]).map(value=><button key={value} className={value===mode?'active':''} aria-pressed={mode===value}
-        onClick={()=>changeMode(value)} disabled={value==='review' && !problems.length && value!==mode}>{modes[value]}{value==='review' && problems.length>0 ? ` · ${problems.length}` : ''}</button>)}
+        onClick={()=>changeMode(value)} disabled={value==='review' && (first.length>0 || !problems.length) && value!==mode}>{modes[value]}{value==='review' && problems.length>0 ? ` · ${problems.length}` : ''}</button>)}
     </nav>
     <main>
       {recipe ? <>
@@ -254,20 +258,20 @@ export function App() {
           <div className="station">
             <div className="worktop">
               <div className="worktop-head"><h2>Plan de montage</h2><button className="undo" aria-label="Annuler la dernière action" onClick={undoPlacement} disabled={!undo.length || !inFlight}><Icon name="undo"/></button></div>
-              <div className={`board ${board.closed?'folded':''} ${sharing?'sharing':''}`}>
+              <div className={`board ${targets.length===3?'three-buns':''} ${sharing?'sharing':''}`}>
                 <div className={`zones zones-${targets.length}`}>{targets.map(zone)}</div>
-                {board.closed && board.packaging && <div className="wrapped"><Food id={board.packaging}/><strong>{items[board.packaging].name}</strong></div>}
               </div>
-              <div className="station-note" role="status">{notice || (board.closed ? 'Emballage fermé' : sharing ? 'Dépose les pièces dans la barquette' : board.bread ? 'Dépose sur la section de ton choix' : 'Choisis un pain pour commencer')}</div>
+              {targets.length===3 && <p className="bun-guide">Big Mac : 3 pièces · 2 surfaces de préparation + 1 couronne</p>}
+              <div className="station-note" role="status">{notice || (sharing ? 'Dépose les pièces dans la barquette' : board.bread ? 'Glisse sur la section de ton choix. L’ordre ketchup / moutarde est libre.' : 'Choisis un pain pour commencer')}</div>
             </div>
             <aside className="quick" aria-label="Sauces à portée de main">{sauceIds.map(id=>tile(items[id],true))}</aside>
           </div>
-          {sharing && <div className="service"><button type="button" aria-pressed={service==='takeout'} disabled={!inFlight || board.closed} onClick={()=>setService('takeout')}>À emporter</button><button type="button" aria-pressed={service==='here'} disabled={!inFlight || board.closed} onClick={()=>setService('here')}>Sur place</button></div>}
           {mode==='rush' && <div className="rush"><span>File · {queue.length}</span><span>{queue.slice(1,3).map(r=>r.name).join(' · ')}</span><label><input type="checkbox" checked={timed} onChange={e=>{setTimed(e.target.checked);setStarted(e.target.checked?Date.now():null);setSeconds(90);}}/> {timed ? `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}` : 'Chrono'}</label></div>}
         </section>
 
         {receipt ? <section className="receipt" aria-live="polite">
-          <h2>{receipt.issues.length ? 'À retravailler' : recipe.needsVerification ? 'Montage réussi sur les points vérifiés' : 'Commande réussie'}</h2>
+          <h2>{receipt.issues.length ? 'À revoir plus tard' : recipe.needsVerification ? 'Montage réussi sur les points vérifiés' : 'Commande réussie'}</h2>
+          {receipt.issues.length > 0 && <p className="review-explain">{mode==='review' ? 'Cette recette reviendra au prochain tour de révision.' : 'Cette recette sera ajoutée à « À retravailler ». Elle reviendra après les autres produits, pas tout de suite.'}</p>}
           {([1,2] as const).map(level=>receipt.issues.some(i=>i.level===level) && <div className="error-group" key={level}><h3>Niveau {level} · {level===1?'Composants et placement':'Quantités'}</h3>
             <ul>{receipt.issues.filter(i=>i.level===level).map((issue,i)=><li key={i}>{issue.text}</li>)}</ul></div>)}
           {recipe.needsVerification && <p>{recipe.notes || 'Certaines valeurs restent à vérifier.'}</p>}
@@ -279,11 +283,11 @@ export function App() {
           <section className="ingredients" aria-label="Ingrédients">
             <div className="ingredient-head"><h2>{sharing?'Comptage':'Ingrédients'}</h2>{mode==='guided' && <button className="link" aria-expanded={hint} onClick={()=>setHint(!hint)}>{hint?'Fermer l’aide':'Voir l’aide'}</button>}</div>
             {hint && mode==='guided' && <div className="hints"><label><input type="checkbox" checked={showQuantities} onChange={e=>setShowQuantities(e.target.checked)}/> Afficher les quantités</label>
-              <p>{[recipe.breadType && items[recipe.breadType].name,expectedPack(recipe,service) && items[expectedPack(recipe,service)!].name].filter(Boolean).join(' · ')}</p>
+              <p>{recipe.breadType ? `${items[recipe.breadType].name}${recipe.breadType==='mac'?' · 3 pièces : talon, intermédiaire, couronne':''}` : 'Préparation sans pain'}</p>
               <ol>{recipe.steps.map((s,i)=><li key={i}>{items[s.ingredientId].name} · {s.target ? targetNames[s.target] : 'Section à confirmer'}{showQuantities ? (s.quantity!==null && s.verificationStatus==='verified' ? ` · ${s.quantity} ${units[s.measurement]}`:' · Quantité à confirmer') : ''}</li>)}</ol>
             </div>}
             <nav className="ingredient-tabs" aria-label="Familles d’ingrédients">
-              {(sharing ? tabs.filter(x=>x==='Protéines'||x==='Emballage') : tabs).map(value=><button key={value} aria-pressed={value===(sharing&&tab==='Pain'?'Protéines':tab)} onClick={()=>setTab(value)}>{value}</button>)}
+              {(sharing ? tabs.filter(x=>x==='Protéines') : tabs).map(value=><button key={value} aria-pressed={value===(sharing&&tab==='Pain'?'Protéines':tab)} onClick={()=>setTab(value)}>{value}</button>)}
             </nav>
             {chose && <div className="quantity"><span>{chose.name}</span><button aria-label="Réduire la quantité" onClick={()=>setQuantity(Math.max(measure==='grams'?.01:1,Math.round((quantity-1)*100)/100))} disabled={quantity<=(measure==='grams'?.01:1)}>−</button>
               {measure==='grams' ? <label className="gram-input"><input aria-label="Grammes par dépôt" type="number" step=".01" min=".01" max="100" value={quantity}
@@ -295,9 +299,7 @@ export function App() {
             </div>
           </section>
           <footer className="controls">
-            {board.closed ? <><button className="secondary" onClick={()=>updateBoard({...board,closed:false})}>Rouvrir</button><button className="primary" onClick={submit}>Envoyer la commande</button></>
-              : board.packaging ? <button className="primary" disabled={!board.bread && !sharing} onClick={()=>{updateBoard({...board,closed:true});setSelected(null);}}>Fermer l’emballage</button>
-              : <button className="secondary full" onClick={()=>{setTab('Emballage');setSelected(null);}}>Choisir l’emballage <Icon name="arrow"/></button>}
+            <button className="primary" onClick={submit}>✓ Vérifier le montage</button>
           </footer>
         </>}
       </> : <section className="complete"><h1>{problems.length?'Passe aux révisions':'Tour terminé'}</h1><p>{problems.length?`${problems.length} commande(s) à refaire.`:'Tous les montages évalués sont réussis. Consulte les recettes pour confirmer les valeurs restantes.'}</p>

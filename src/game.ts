@@ -2,25 +2,19 @@ import { items, targetNames } from './catalogue.ts';
 import type { Recipe, Target, Measure } from './catalogue.ts';
 
 export type Placement = {id: string; target: Target; quantity: number; measure: Measure; x?: number; y?: number};
-export type Board = {bread: string | null; placed: Placement[]; packaging: string | null; closed: boolean};
+export type Board = {bread: string | null; placed: Placement[]};
 export type Issue = {level: 1 | 2; code: string; id: string; text: string};
 export type Attempt = {recipe: string; issues: Issue[]; practice: boolean; at: number};
 export type Mode = 'guided' | 'memory' | 'rush' | 'review';
 export type History = {attempts: Attempt[]; reviewCycles: number; reviewQueue: string[]};
-export const newBoard = (): Board => ({bread:null, placed:[], packaging:null, closed:false});
+export const newBoard = (): Board => ({bread:null, placed:[]});
 export const newHistory = (): History => ({attempts:[], reviewCycles:0, reviewQueue:[]});
-export const expectedPack = (recipe: Recipe, service: 'takeout' | 'here') =>
-  recipe.packaging === 'service' ? (service === 'here' ? 'trayShare' : 'boxShare') : recipe.packaging;
 const name = (id: string | null) => id ? (items[id]?.name ?? id) : 'aucun';
 export const units: Record<Measure, string> = {piece:'pièce(s)', application:'dose(s)', grams:'g'};
-export function grade(recipe: Recipe, board: Board, service: 'takeout' | 'here' = 'takeout'): Issue[] {
+export function grade(recipe: Recipe, board: Board): Issue[] {
   const errors: Issue[] = [];
   const issue = (level: Issue['level'], code: string, id: string, text: string) => errors.push({level, code, id, text});
   if (recipe.breadType !== board.bread) issue(1,'bread',recipe.breadType ?? 'bread',`Pain choisi : ${name(board.bread)}. Attendu : ${name(recipe.breadType)}.`);
-  const packaging = expectedPack(recipe, service);
-  if (!board.closed || (packaging && board.packaging !== packaging)) {
-    issue(1,'packaging',packaging ?? 'packaging',`Emballage : ${name(board.packaging)}${board.closed ? '' : ' (ouvert)'}. Attendu : ${packaging ? name(packaging) : 'emballage fermé, référence à confirmer'}.`);
-  }
   for (const id of new Set([...recipe.steps.map(s => s.ingredientId), ...board.placed.map(p => p.id)])) {
     const expected = recipe.steps.filter(s => s.ingredientId === id);
     const actual = board.placed.filter(p => p.id === id);
@@ -45,21 +39,9 @@ export function grade(recipe: Recipe, board: Board, service: 'takeout' | 'here' 
       }
     }
   }
-  if (!errors.length) {
-    for (const target of ['bottom','middle','top'] as const) {
-      const steps = recipe.steps.filter(s => s.target === target).sort((a,b) => a.sequence - b.sequence);
-      // Compare only confidently identified layers, in groups so one two-dose action
-      // is equivalent to two successive one-dose actions.
-      const certain = new Set(steps.filter(s => s.verificationStatus === 'verified').map(s => s.ingredientId));
-      if (steps.some(s => s.target === target && s.verificationStatus !== 'verified')) {
-        for (const s of steps.filter(s => s.verificationStatus !== 'verified')) certain.delete(s.ingredientId);
-      }
-      const compact = (ids: string[]) => ids.filter(id => certain.has(id)).filter((id,i,all) => i === 0 || all[i-1] !== id);
-      const expected = compact(steps.map(s => s.ingredientId));
-      const actual = compact(board.placed.filter(p => p.target === target).map(p => p.id));
-      if (expected.join('|') !== actual.join('|')) issue(1,'sequence','sequence',`Ordre sur ${targetNames[target]} : ${expected.map(name).join(' → ')}.`);
-    }
-  }
+  // The ingredient order is educational guidance, not a scored requirement.
+  // In particular, ketchup before moutarde must not be considered an error.
+  // We grade identity, count and the specified bread section only.
   return errors;
 }
 export function latest(history: History) {

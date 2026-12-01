@@ -61,7 +61,7 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
       setMessage('Entre une quantité valide par étape (1–30 pièces ou doses, jusqu’à 100 g).');return;
     }
     const steps=value.steps.map((s,i)=>({...s,sequence:i+1,verificationStatus:s.quantity===null||s.target===null?'needs_verification' as const:s.verificationStatus}));
-    save({...value,steps,needsVerification:Boolean(value.notes.trim()||!value.packaging||steps.some(s=>s.verificationStatus==='needs_verification'))});
+    save({...value,steps,needsVerification:Boolean(value.notes.trim()||steps.some(s=>s.verificationStatus==='needs_verification'))});
     setDraft(null);setMessage('Recette enregistrée sur cet appareil.');
   }
   return <Sheet title={draft?draft.name:'Recettes et réglages'} close={close}><div className="sheet-body">
@@ -78,8 +78,6 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
       <div className="edit-grid">
         <label>Pain<select value={draft.breadType??''} onChange={e=>setDraft({...draft,breadType:e.target.value||null})}>
           <option value="">Aucun</option>{ingredients.filter(i=>i.tab==='Pain').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
-        <label>Emballage<select value={draft.packaging??''} onChange={e=>setDraft({...draft,packaging:e.target.value||null})}>
-          <option value="">À confirmer</option><option value="service">Selon le service</option>{ingredients.filter(i=>i.tab==='Emballage').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
       </div>
       <label>Points à confirmer<textarea value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
       {draft.steps.map((s,i)=><fieldset key={i}><legend>Étape {i+1}</legend>

@@ -1,6 +1,7 @@
-export const tabs = ['Pain', 'Sauces', 'Garnitures', 'Protéines', 'Emballage'] as const;
-export type Tab = typeof tabs[number];
+export const tabs = ['Pain', 'Sauces', 'Garnitures', 'Protéines'] as const;
+export type Tab = typeof tabs[number] | 'Emballage';
 export type Target = 'bottom' | 'middle' | 'top' | 'tray';
+export const breadSections = (bread: string | null): Target[] => bread === 'mac' ? ['bottom','middle','top'] : bread ? ['bottom','top'] : ['tray'];
 export type Measure = 'piece' | 'application' | 'grams';
 export type Ingredient = { id: string; name: string; tab: Tab; art: string; ar?: string; group?: string };
 const item = (id: string, name: string, tab: Tab, art = id, ar?: string, group?: string): Ingredient =>
@@ -38,7 +39,7 @@ export const ingredients = [
   pack('boxMac', 'Boîte Big Mac', 'box'), pack('boxShare', 'Boîte à emporter', 'box'), pack('trayShare', 'Bol sur place', 'bowl'),
 ];
 export const items = Object.fromEntries(ingredients.map(i => [i.id, i]));
-export const targetNames: Record<Target, string> = {bottom:'Base', middle:'Pain du milieu', top:'Chapeau', tray:'Barquette'};
+export const targetNames: Record<Target, string> = {bottom:'Talon (bas)', middle:'Pain intermédiaire', top:'Couronne (haut)', tray:'Barquette'};
 export type Step = {ingredientId: string; quantity: number | null; target: Target | null; sequence: number;
   measurement: Measure; verificationStatus: 'verified' | 'needs_verification'};
 export type Recipe = {id: string; name: string; category: string; breadType: string | null; steps: Step[];
@@ -52,7 +53,7 @@ const make = (id: string, name: string, category: string, breadType: string | nu
     measurement: measurement ?? (items[ingredientId].tab === 'Sauces' ? 'application' : 'piece'),
     verificationStatus: flag || quantity === null || target === null ? 'needs_verification' : 'verified',
   }));
-  return {id, name, category, breadType, packaging, steps, source, needsVerification: Boolean(notes || !packaging || steps.some(s => s.verificationStatus === 'needs_verification')), notes};
+  return {id, name, category, breadType, packaging, steps, source, needsVerification: Boolean(notes || steps.some(s => s.verificationStatus === 'needs_verification')), notes};
 };
 const b10 = 'Bœuf 10:1', b4 = 'Bœuf 4:1', b3 = 'Bœuf 3:1', chicken = 'Poulet', fishEgg = 'Poisson / Egg';
 const condiments: Row[] = [['mustard',null],['ketchup',null]];
@@ -71,10 +72,10 @@ export const recipes: Recipe[] = [
     ['macSauce',1,'middle'],['choppedOnion',null,'middle','grams'],['lettuce',null,'middle','grams'],['pickles',2,'middle'],['beef10',1,'middle'],
   ],'Confirmer les grammages et l’ordre relatif salade/oignons.'),
   make('ches','Cheeseburger',b10,'reg','paperReg',[...regBase,['cheddar',1],['beef10',1]],'Confirmer les doses et la présence locale d’oignons réhydratés.'),
-  make('mcchicken','McChicken',chicken,'royal',null,[['chickenSauce',2],salad,['mcChicken',1]],'Confirmer la référence d’emballage et le grammage de salade.'),
+  make('mcchicken','McChicken',chicken,'royal',null,[['chickenSauce',2],salad,['mcChicken',1]],'Confirmer le grammage de salade.'),
   make('hamb','Hamburger',b10,'reg','paperReg',[...regBase,['beef10',1]],'Confirmer les doses et la présence locale d’oignons réhydratés.'),
   make('doubleches','Double Cheeseburger',b10,'reg','paperReg',[...regBase,['cheddar',1],['beef10',1],['cheddar',1],['beef10',1]],'Confirmer les doses, le cornichon et les oignons réhydratés.'),
-  make('filet','Filet-O-Fish',fishEgg,'reg',null,[['tartar',1],['fish',1],['halfCheddar',1]],'Confirmer l’emballage et l’instruction de chauffe/vapeur du pain.'),
+  make('filet','Filet-O-Fish',fishEgg,'reg',null,[['tartar',1],['fish',1],['halfCheddar',1]],'Confirmer l’instruction de chauffe/vapeur du pain.'),
   make('cbo','CBO',chicken,'cboBun','paperCbo',[['cboSauce',2],['friedOnion',null,'bottom','grams'],salad,['bacon',2],['cheddar',1],['cboPatty',1]],'Confirmer les grammages.'),
   make('royalcheese','Royal Cheese',b4,'royal','paperRoyal',[...royal,['cheddar',1],['beef4',1],['cheddar',1]],'Confirmer les doses et les oignons.'),
   make('doublebacon','Double Cheese Bacon',b10,'reg','paperReg',[...regBase,['cheddar',1],['bacon',2],['beef10',1],['cheddar',1],['beef10',1]],'Confirmer les doses, le cornichon et les oignons réhydratés.'),
@@ -84,16 +85,16 @@ export const recipes: Recipe[] = [
   make('280','280 Original',b3,'280bun','paper280',[['ketchup',null],['280sauce',1,'bottom','application','needs_verification'],onions,['tomato',2],['cheddar',2],['beef3',1],['emmental',1]],'Confirmer le nom exact de la sauce, le ketchup et les grammages.'),
   make('dealbeef','Deal Bœuf',b10,'reg','paperReg',[...deal,['beef10',1],['cheddar',1],['beef10',1]],'Confirmer les doses de ketchup et de Ranch.'),
   make('dealchicken','Deal Chicken',chicken,'reg','paperReg',[...deal,['dealPatty',2,'bottom','piece','needs_verification']],'Deux pièces sont dessinées sur le panneau. Confirmer le nombre et les doses de ketchup et de Ranch.'),
-  make('mcfish','McFish / Ketchup',fishEgg,'reg',null,[['ketchup',null],['fish',1]],'Confirmer l’emballage et la dose de ketchup.'),
+  make('mcfish','McFish / Ketchup',fishEgg,'reg',null,[['ketchup',null],['fish',1]],'Confirmer la dose de ketchup.'),
   make('dealfish','Deal Poisson',fishEgg,'reg','paperReg',[...deal,['tomato',1],['fish',1]],'Confirmer les doses de ketchup et de Ranch.'),
   make('tasty2','Big Tasty 2V',b4,'arch','paperTasty',[...tastyBase.slice(0,-1),['emmental',1,'bottom','piece','needs_verification'],['beef4',2],['emmental',1,'bottom','piece','needs_verification']],'Confirmer les grammages et le fromage. Deux tranches visibles sur le panneau, trois tranches de cheddar blanc indiquées au catalogue national.'),
   make('extreme1','McExtreme 1V',b3,'arch','paperExtreme',[['extreme',1,'top'],...extremeBase],'Confirmer les grammages.'),
   make('extreme2','McExtreme 2V',b3,'arch','paperExtreme',[['extreme',1,'top'],...extremeBase,['beef3',1]],'Confirmer les grammages.'),
-  make('doublefilet','Double Filet-O-Fish',fishEgg,'reg',null,[['tartar',1],['fish',1],['cheddar',1],['fish',1]],'Confirmer l’emballage et la chauffe du pain.'),
+  make('doublefilet','Double Filet-O-Fish',fishEgg,'reg',null,[['tartar',1],['fish',1],['cheddar',1],['fish',1]],'Confirmer la chauffe du pain.'),
   make('fishny','Fish New York',fishEgg,'royal','paperFish',fishNy,'Confirmer le nom du duo de sauces, la dose de moutarde et les grammages.'),
   make('fishny2','Double Fish New York',fishEgg,'royal','paperFish',[...fishNy,['fish',1]],'Confirmer le nom du duo de sauces, la dose de moutarde et les grammages.'),
-  make('eggches','Egg & Cheese McMuffin',fishEgg,'muffin',null,[['butter',null],['egg',1],['cheddar',1]],'Confirmer l’emballage et le beurre. Le panneau indique une base beurrée.'),
-  make('eggbacon','Egg & Bacon McMuffin',fishEgg,'muffin',null,[['butter',null],['bacon',2],['egg',1],['cheddar',1]],'Confirmer l’emballage et le beurre. Le panneau indique une base beurrée.'),
+  make('eggches','Egg & Cheese McMuffin',fishEgg,'muffin',null,[['butter',null],['egg',1],['cheddar',1]],'Confirmer le beurre. Le panneau indique une base beurrée.'),
+  make('eggbacon','Egg & Bacon McMuffin',fishEgg,'muffin',null,[['butter',null],['bacon',2],['egg',1],['cheddar',1]],'Confirmer le beurre. Le panneau indique une base beurrée.'),
   make('share','Boîte à partager 10 + 4',chicken,null,'service',[['nugget',10,'tray'],['delight',4,'tray']],'Le catalogue France prévoit aussi trois sauces au choix. Leur remise annexe est à confirmer localement.',photo + ' et catalogue France'),
 ];
 export const nationalOnly = ['Croque McDo','Veggie McPlant Nuggets','McWrap Veggie','McWrap New York & Poulet Bacon','P’tit Wrap Ranch','P’tit Wrap Ranch Veggie','Chicken McNuggets et boîte de 20'];

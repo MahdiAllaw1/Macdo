@@ -1,74 +1,71 @@
 # SHIFT! Atelier Assemblage
 
-Simulateur d’assemblage en vue du dessus, conçu pour Firefox sur iPhone et sur ordinateur. Le catalogue contient 26 commandes issues des panneaux Grand’Place, hors Campagnes.
+Simulateur personnel d’assemblage **en vue du dessus**, pour Firefox iPhone et ordinateur. Les 26 produits du catalogue d’entraînement proviennent du projet fourni (hors Campagnes). Certaines valeurs restent indiquées « à confirmer » ; les photographies d’origine ne sont **pas** incluses dans ce dépôt public.
+
+## Nouveautés de cette version
+
+- **Big Mac à trois pièces distinctes** : talon, tranche intermédiaire et couronne. Trois zones visibles dès l'arrivée de sa commande, et trois illustrations de pain ouvert différenciées. Un choix de **Pain Mac** fait apparaître les trois pièces, puis chaque garniture peut être déposée sur la section voulue.
+- **Ketchup avant moutarde est accepté** : le jeu note le type, la quantité vérifiée et la section de dépôt, pas l’ordre arbitraire des sauces ou des couches. L’ordre conseillé reste dans la fiche d’aide, sans pénalité.
+- **Emballage totalement retiré du jeu** : terminer par **« Vérifier le montage »**. Aucune sélection de papier ou de boîte n’est requise, même pour les produits dont l’emballage n'était pas renseigné.
+- **« À retravailler » clarifié** : un burger manqué entre dans la liste des erreurs et ne revient qu'après le premier passage des autres burgers, en ordre mélangé. Les anciennes erreurs « sequence » et « packaging » sont ignorées lors du chargement d’une progression sauvegardée.
+- **Vite configuré pour le dépôt réel `MahdiAllaw1/Macdo`**, soit `/Macdo/` pendant GitHub Actions et `/` en développement local.
 
 ## Jouer
 
-- Ouvre un pain, puis fais glisser **l’illustration** d’un ingrédient sur la base, le milieu ou le chapeau. La zone s’allume quand tu peux relâcher. Pour défiler, fais glisser depuis le nom des ingrédients ou les espaces entre les cartes.
-- Autre geste possible. Touche l’ingrédient, règle la quantité avec **+ / −**, puis touche la section qui doit le recevoir. Touche le nom d’une section pour retirer un dépôt précis. La flèche du plan annule la dernière action.
-- Pour la boîte à partager, choisis le service et compte les deux types de pièces dans la barquette, puis sélectionne l’emballage correspondant.
-- Sélectionne l’emballage, ferme-le, puis envoie la commande.
-- Le premier tour présente chaque produit une fois dans un ordre estimé. Les révisions mélangent uniquement les derniers échecs. Les modes Guidé, Mémoire et Rush partagent la progression du premier tour. Le chrono facultatif de Rush ne bloque jamais une commande.
-- Le bouton **Recettes et réglages** permet d’éditer les recettes et de modifier l’ordre estimé. Dans une fiche, **Assembler cette recette** permet de la rejouer directement. Les corrections s’enregistrent dans ce navigateur. Édite aussi `src/catalogue.ts` si la correction doit être partagée avec les autres appareils.
+1. Ouvre l'URL de GitHub Pages dans Firefox iPhone.
+2. Pour une commande avec pain, touche le type de pain. Le Big Mac ouvre les **trois pièces** d'un coup. Les autres burgers ouvrent deux moitiés.
+3. Fais glisser l’illustration d’un ingrédient sur le talon, le pain intermédiaire, la couronne ou la barquette. Tu peux aussi toucher un ingrédient puis sa destination. Régle les doses et les quantités avec **+ / −**.
+4. Pour corriger une erreur avant l’évaluation, utilise la flèche d’annulation ou touche le nom d’une section pour retirer un dépôt précis.
+5. Appuie sur **« Vérifier le montage »**. Une commande ratée est enregistrée pour la révision. Tu peux continuer les autres commandes ; seules les erreurs reviendront une fois le premier tour terminé.
+6. Le bouton **Recettes et réglages** permet de vérifier et corriger les ingrédients, quantités et sections. Les corrections faites depuis l’iPhone sont sauvegardées dans **ce navigateur uniquement**.
 
-## Tester sous Windows
+Le jeu ignore volontairement le **montage chronologique strict** tant qu'une étape de séquence particulière n'est pas confirmée comme obligatoire. Les quantités incertaines ne sont pas notées arbitrairement.
 
-Installe Node.js 22 LTS (22.12 ou ultérieur) et Git. Extrais le ZIP, puis ouvre son dossier dans VS Code.
+## Développement sur Windows
 
-```powershell
+Ouvre le dossier de projet actuel `C:\Users\user\Documents\shift-atelier-assemblage` avec VS Code / Codex. Si tu utilises le ZIP de mise à jour, copie le **contenu du dossier** `shift-atelier-assemblage` dans ton dossier existant, en remplaçant les fichiers correspondants. **Ne supprime pas le dossier `.git` existant**, qui contient ta configuration GitHub.
+
+Dans Git Bash ou PowerShell depuis le dossier du projet :
+
+```bash
 npm ci
 npm test
+npm run build
 npm run dev
 ```
 
-Ouvre l’adresse affichée par Vite dans Firefox. Pour vérifier le build, arrête Vite avec **Ctrl+C** puis lance `npm run build` et `npm run preview`. La progression et les réglages sont propres à l’adresse et au navigateur.
+Les tests doivent passer et le build doit se terminer avant d'envoyer les changements sur GitHub.
 
-## Publier sur GitHub Pages
+## Publier sur ton GitHub Pages actuel
 
-Le workflow `.github/workflows/deploy.yml` teste puis publie automatiquement les mises à jour de la branche `main`. Sur GitHub Free, crée un dépôt **public**, vide, nommé exactement **shift-atelier-assemblage**. Le chemin Vite est configuré pour ce nom. Publie uniquement le contenu du projet extrait. Les photos et le brief d’origine restent dans leur dossier privé.
+Le dépôt est déjà nommé **Macdo** :
 
-### Depuis PowerShell avec GitHub CLI
+- Code : https://github.com/MahdiAllaw1/Macdo
+- URL attendue : https://mahdiallaw1.github.io/Macdo/
+- Workflow : `.github/workflows/deploy.yml`
 
-Exécute ces commandes dans le dossier du projet. Git doit déjà connaître ton nom et ton adresse d’auteur. GitHub CLI ouvre le navigateur pour la connexion.
+Une fois les fichiers remplacés et testés localement, exécute :
 
-```powershell
-gh auth login --hostname github.com --web --git-protocol https --scopes workflow
-gh auth setup-git
-git init -b main
+```bash
+git status
 git add .
-git commit -m "Initialise SHIFT Atelier Assemblage"
-
-gh repo create shift-atelier-assemblage --public --source . --remote origin
-$repo = gh repo view --json nameWithOwner --jq .nameWithOwner
-gh api --method POST "repos/$repo/pages" -f build_type=workflow
-git push -u origin main
+git commit -m "Big Mac 3 pains, sauces libres, sans emballage"
+git push origin main
 ```
 
-Si le dépôt existe déjà, configure son adresse avec `git remote add origin https://github.com/<ton-compte>/shift-atelier-assemblage.git` à la place de `gh repo create`. Si Pages est déjà activé, vérifie **Settings → Pages → Source → GitHub Actions**. Si GitHub refuse de configurer Pages sur un dépôt vide, pousse `main`, sélectionne la source **GitHub Actions**, puis lance **Actions → Deploy SHIFT to GitHub Pages → Run workflow**.
+Ouvre ensuite **GitHub → Macdo → Actions** et vérifie que le workflow **Deploy SHIFT to GitHub Pages** devient vert. Si GitHub Pages est déjà activé, tu n’as pas à le reconfigurer.
 
-Une fois l’action verte, copie l’URL affichée dans **Settings → Pages**. L’adresse attendue pour un dépôt de projet est `https://<ton-compte>.github.io/shift-atelier-assemblage/`. Le statut de l’action et l’URL sont aussi consultables depuis PowerShell.
+Si le site s'affiche toujours comme l'ancienne version, ferme puis rouvre l'onglet dans Firefox. Le Service Worker conserve des fichiers hors ligne et peut nécessiter un rechargement pour mettre à jour le cache ; évite d'effacer les données du site si tu souhaites conserver ta progression.
 
-```powershell
-gh run list --workflow deploy.yml --limit 3
-gh api "repos/$repo/pages" --jq .html_url
-```
+## Notes de validation
 
-## Ouvrir le jeu dans Firefox sur iPhone
+- `src/catalogue.ts` contient les valeurs par défaut par produit. `needs_verification` indique un détail non vérifié.
+- `RECETTES_A_CONFIRMER.md` liste les quantités ou étapes encore incertaines.
+- Les photos de panneaux internes ne doivent pas être publiées sans autorisation.
+- Les illustrations SVG sont originales, pédagogiques et simplifiées. Il ne s'agit pas d'une application officielle McDonald's.
 
-Colle l’URL HTTPS publiée dans Firefox et ouvre une première fois le jeu en ligne. À l’atelier, fais glisser depuis l’illustration ou utilise le geste en deux touches. Le jeu tente de mettre ses fichiers en cache pendant la première visite. Les prochaines ouvertures hors ligne dépendent du cache conservé par le navigateur. Les réglages du laptop ne se synchronisent pas automatiquement avec l’iPhone.
+### Références publiques
 
-## Données et vérification
-
-- `src/catalogue.ts` contient les valeurs par défaut, par section et dans l’ordre de montage. `needs_verification` signale un détail incertain.
-- `RECETTES_A_CONFIRMER.md` liste les vérifications à faire au poste. Les doses incertaines ne donnent pas d’erreur de quantité. Un résultat peut être réussi sur les points vérifiés en attendant la confirmation du reste.
-- Les documents français servent de référence pour la composition nationale. Le menu public Grand’Place ne détaille ni les doses, ni les procédures du poste. Les quantités locales ambiguës priment comme points à confirmer.
-- Le simulateur est un outil d’entraînement personnel. Les illustrations SVG sont originales.
-
-### Sources
-
-- Deux photos de panneaux Grand’Place, sections 1 à 4 et 6, fournies pour ce projet.
-- [McDonald’s Grenoble Grand Place](https://www.mcdonalds.fr/restaurants/mcdonalds-grenoble-grand-place/192)
-- [Catalogue burgers McDonald’s France](https://www.mcdonalds.fr/nos-produits/nos-burgers)
-- [Boîte à partager](https://www.mcdonalds.fr/nos-produits/nos-burgers/boite-a-partager)
-- [Big Tasty 2V](https://www.mcdonalds.fr/nos-produits/nos-burgers/big-tasty-2-viandes)
-- [GitHub Pages avec un workflow personnalisé](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)
+- [McDonald's Grand'Place](https://www.mcdonalds.fr/restaurants/mcdonalds-grenoble-grand-place/192)
+- [McDonald's France, pains et buns](https://m.mcdonalds.fr/mcdonalds-en-france/big-questions-pro/pain-vs-bun)
+- [Déployer Vite sur GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)

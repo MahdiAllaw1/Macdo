@@ -51,6 +51,7 @@ export function Food({id, half, expanded = false}: {id:string; half?: Target; ex
   if (bread || meat) {
     const [path, light, dark] = bread ?? [meat, art === 'beef' ? '#855842' : '#e8a447', art === 'beef' ? '#38251e' : '#9a551e'];
     const crown = bread && !expanded && ['mac','royal','arch','cboBun'].includes(art);
+    const macOpen = art === 'mac' && expanded;
     drawing = <>
       <defs><radialGradient id={g} cx="43%" cy="37%" r="65%">
         <stop stopColor={crown ? '#dc954f' : light}/><stop offset=".73" stopColor={light}/><stop offset="1" stopColor={dark}/>
@@ -63,7 +64,19 @@ export function Food({id, half, expanded = false}: {id:string; half?: Target; ex
           fill={i%3===0 ? light : i%3===1 ? dark : '#5e361f'} opacity={art === 'muffin' && i%4===0 ? '.72' : '.33'}/>)}
         {crown && crumbs.slice(20,42).map(([x,y],i)=><ellipse key={i} cx={x} cy={y} rx="2.3" ry=".8" fill="#fff1bc" transform={`rotate(${i*31} ${x} ${y})`}/>)}
         {art === '280bun' && <path d="M17 27Q37 24 48 28T84 28M18 67Q46 73 83 65" fill="none" stroke="#fff1d0" strokeWidth="3" opacity=".8"/>}
-        {half==='middle' && <path d={path} transform="translate(9 9) scale(.82)" stroke="#ae744c" fill="none" strokeDasharray="1 3" opacity=".5"/>}
+        {macOpen && half === 'bottom' && <>
+          <path d={path} transform="translate(6 6) scale(.88)" fill="none" stroke="#e9b879" strokeWidth="6" opacity=".77"/>
+          <path d="M26 48Q50 29 75 48" fill="none" stroke="#c58b58" strokeWidth="1.7" opacity=".35"/>
+        </>}
+        {macOpen && half === 'middle' && <>
+          <path d={path} transform="translate(5 6) scale(.88)" fill="none" stroke="#b9814c" strokeWidth="5" opacity=".78"/>
+          <path d={path} transform="translate(12 13) scale(.74)" fill="none" stroke="#e8b476" strokeWidth="3" opacity=".75"/>
+        </>}
+        {macOpen && half === 'top' && <>
+          <path d={path} transform="translate(5 5) scale(.90)" fill="none" stroke="#a65d30" strokeWidth="6" opacity=".9"/>
+          <path d={path} transform="translate(12 13) scale(.76)" fill="none" stroke="#f2d5a5" strokeWidth="3" opacity=".7"/>
+        </>}
+        {!macOpen && half==='middle' && <path d={path} transform="translate(9 9) scale(.82)" stroke="#ae744c" fill="none" strokeDasharray="1 3" opacity=".5"/>}
       </g>
     </>;
   } else if (cheese) {
