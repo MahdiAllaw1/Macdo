@@ -1,0 +1,12 @@
+{
+  "name": "SHIFT! Atelier Assemblage",
+  "short_name": "SHIFT!",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fcfaf6",
+  "theme_color": "#fcfaf6",
+  "icons": [{"src":"./icon.svg","sizes":"any","type":"image/svg+xml"}]
+}

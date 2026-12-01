@@ -1,0 +1,26 @@
+{
+  "name": "shift-atelier-assemblage",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test tests/game.test.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/release.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.6"
+  }
+}

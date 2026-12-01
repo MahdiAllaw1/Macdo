@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env*
+*.local
+*.pem
+*.key
+*credentials*
+*.log
+*.tmp
+.DS_Store
+.vscode/
+upload/
+references/
+private/
+57983892494585079*.jpg
+Pasted text*.txt
+screenshots/
