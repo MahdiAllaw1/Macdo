@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Food } from './Food';
 import { breadSections, ingredients, items, recipes, tabs, targetNames } from './catalogue';
 import type { Ingredient, Measure, Recipe, Tab, Target } from './catalogue';
@@ -8,11 +7,9 @@ import type { Board, History, Issue, Mode, Placement } from './game';
 import { LibraryPanel, StatsPanel } from './Panels';
 
 const modes: Record<Mode, string> = {guided:'Guidé', memory:'Mémoire', rush:'Rush', review:'À retravailler'};
-const sauceIds = ['ketchup','mustard','ranch'];
-const validTargets = ['bottom','middle','top','tray'] as const;
 const progressKey = 'shift.atelier.v1';
-type Station = {history:History; edited:Record<string,Recipe>; order:string[]; arabic:boolean};
-const fresh = (): Station => ({history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
+type Station = {version:number; history:History; edited:Record<string,Recipe>; order:string[]; arabic:boolean};
+const fresh = (): Station => ({version:2,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
 function restore(): Station {
   try {
     const saved = localStorage.getItem(progressKey);
@@ -20,19 +17,17 @@ function restore(): Station {
     const old = {...fresh(), ...JSON.parse(saved)} as Station;
     // Existing players may have been wrongly marked as failed solely because
     // ketchup was placed before moutarde, or because packaging was not selected.
-    const attempts = (old.history?.attempts ?? []).map(attempt => ({
+    const attempts = (old.history?.attempts ?? [])
+      .filter(attempt => old.version >= 2 || attempt.recipe !== 'bigmac')
+      .map(attempt => ({
       ...attempt,
       issues: attempt.issues.filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging'),
     }));
     const correctedHistory = {...old.history, attempts, reviewQueue: old.history.reviewQueue || []};
-    return {...old, history: nextReview(correctedHistory, old.order)};
+    return {...old, version:2, history: nextReview(correctedHistory, old.order)};
   } catch { return fresh(); }
 }
-type Drag = {id:string; pointer:number; x:number; y:number; startedX:number; startedY:number; active:boolean; over:string | null};
 type Receipt = {recipe:Recipe; issues:Issue[]; number:number};
-const emptyDrag = (id:string,event:ReactPointerEvent): Drag => ({
-  id,pointer:event.pointerId,x:event.clientX,y:event.clientY,startedX:event.clientX,startedY:event.clientY,active:false,over:null,
-});
 
 export function App() {
   const [station,setStation] = useState<Station>(restore);
@@ -54,10 +49,6 @@ export function App() {
   const [seconds,setSeconds] = useState(90);
   const [notice,setNotice] = useState('');
   const [storageFailed,setStorageFailed] = useState(false);
-  const [ghost,setGhost] = useState<Drag|null>(null);
-  const drag = useRef<Drag|null>(null);
-  const suppressClick = useRef(0);
-  const trayRef = useRef<HTMLDivElement>(null);
 
   const all = station.order.map(id=>station.edited[id] ?? recipes.find(r=>r.id===id)).filter((r): r is Recipe => Boolean(r));
   const history = station.history;
@@ -69,7 +60,7 @@ export function App() {
   const recipe = receipt?.recipe ?? (practice ? all.find(r=>r.id===practice) : queue[0]);
   const orderNumber = receipt?.number ?? history.attempts.length + 1;
   const sharing = recipe?.breadType === null;
-  const targets: Target[] = sharing ? ['tray'] : breadSections(board.bread || (recipe?.breadType==='mac' ? 'mac' : 'reg'));
+  const targets: Target[] = sharing ? ['tray'] : breadSections(board.bread || (recipe?.breadType==='mac' ? 'mac' : 'reg')).filter(target => !(board.middleStacked && target==='middle'));
   const inFlight = Boolean(recipe && !receipt);
   const completion = Math.round((all.length-first.length) / all.length * 100);
   const chose = selected ? items[selected] : null;
@@ -87,7 +78,6 @@ export function App() {
     const timer = window.setInterval(update,300);
     return ()=>window.clearInterval(timer);
   },[mode,timed,started,receipt]);
-  useEffect(()=>{ trayRef.current?.scrollTo(0,0); },[tab]);
 
   function resetAssembly() {
     setBoard(newBoard()); setUndo([]); setTab('Pain'); setSelected(null); setDetail(null);
@@ -118,15 +108,16 @@ export function App() {
   function select(id: string) {
     if (!inFlight) return;
     const item = items[id];
+    if (board.middleStacked && item.tab!=='Pain') {setNotice('Pour corriger les ingrédients, annule d’abord l’empilage.'); return;}
     if (item.tab==='Pain') {
       if (sharing) return;
-      if (board.bread===id) {setTab('Sauces'); setNotice(id==='mac' ? '3 pièces ouvertes : talon, tranche intermédiaire et couronne.' : 'Pain déjà choisi.'); return;}
+      if (board.bread===id) {setTab('Sauces'); setNotice(id==='mac' ? 'Prépare le talon (à droite) et l’intermédiaire, puis assemble avec la couronne (à gauche).' : 'Pain déjà choisi.'); return;}
       if (board.placed.length) {
         setNotice('Annule ou retire les couches avant de changer de pain.');
         return;
       }
       updateBoard({...board,bread:id}); setSelected(null); setTab('Sauces');
-      setNotice(id==='mac' ? '3 pièces ouvertes : talon, tranche intermédiaire et couronne.' : 'Pain ouvert : choisis les ingrédients.');
+      setNotice(id==='mac' ? 'Haut à gauche, bas à droite. Prépare le talon et l’intermédiaire avant de les empiler.' : 'Pain ouvert : touche un ingrédient, puis sa face de pain.');
     } else {
       setSelected(id); setQuantity(1);
       const knownMeasure = recipe?.steps.find(s=>s.ingredientId===id)?.measurement;
@@ -135,8 +126,8 @@ export function App() {
   }
   function canPlace(id:string, target:Target) {
     const item = items[id];
-    return inFlight && (sharing ? target==='tray' : target!=='tray') &&
-      (item.tab==='Pain' ? !sharing : target==='tray' || Boolean(board.bread));
+    return inFlight && !board.closed && !board.middleStacked && (sharing ? target==='tray' : target!=='tray') &&
+      !(board.middleStacked && target==='middle') && (item.tab==='Pain' ? !sharing : target==='tray' || Boolean(board.bread));
   }
   function place(id:string,target:Target,at?:{x:number;y:number}) {
     if (!canPlace(id,target)) {
@@ -153,41 +144,24 @@ export function App() {
     updateBoard({...board,placed:[...board.placed,value]});
     setNotice(`${item.name} · ${targetNames[target]}`);
   }
-  function dropAt(x:number,y:number) {
-    return document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-drop]') ?? null;
-  }
-  function pointerDown(event:ReactPointerEvent,id:string) {
-    if (!inFlight || !event.isPrimary || event.button!==0) return;
-    drag.current = emptyDrag(id,event);
-    event.currentTarget.setPointerCapture(event.pointerId);
-  }
-  function pointerMove(event:ReactPointerEvent) {
-    const start = drag.current;
-    if (!start || start.pointer!==event.pointerId) return;
-    if (!start.active && Math.hypot(event.clientX-start.startedX,event.clientY-start.startedY)<7) return;
-    const zone = dropAt(event.clientX,event.clientY)?.dataset.drop as Target|undefined;
-    const next = {...start,active:true,x:event.clientX,y:event.clientY,over:zone && canPlace(start.id,zone) ? zone : null};
-    drag.current=next;
-    setGhost(next);
-  }
-  function endDrag(event:ReactPointerEvent,cancelled=false) {
-    const start=drag.current;
-    if (!start || start.pointer!==event.pointerId) return;
-    drag.current=null;
-    setGhost(null);
-    if (start.active) {
-      suppressClick.current=Date.now()+350;
-      const zone=dropAt(event.clientX,event.clientY);
-      const target=zone?.dataset.drop as Target|undefined;
-      if (!cancelled && zone && target && validTargets.includes(target)) {
-        const rect=zone.getBoundingClientRect();
-        const limit=(v:number)=>Math.max(-15,Math.min(15,Math.round(v)));
-        place(start.id,target,{x:limit((event.clientX-rect.x)/rect.width*100-50),y:limit((event.clientY-rect.y)/rect.height*100-50)});
-      }
+  // Big Mac: place the entire prepared intermediate bread and all its layers
+  // onto the assembled talon. Do not rewrite targets: the recipe checker must
+  // still know which ingredients were originally placed on the middle bun.
+  function stackMiddle() {
+    if (!inFlight || board.bread!=='mac' || board.middleStacked) return;
+    if (!board.placed.some(p=>p.target==='bottom') || !board.placed.some(p=>p.target==='middle')) {
+      setNotice('Prépare d’abord les garnitures du talon ET celles de l’intermédiaire.');
+      return;
     }
+    updateBoard({...board,middleStacked:true});
+    setSelected(null);
+    setNotice('Intermédiaire complet posé sur le talon. Maintenant, ferme avec la couronne.');
   }
-  function selectFromClick(id:string) {
-    if (Date.now()>=suppressClick.current) select(id);
+  function closeMac() {
+    if (!inFlight || board.bread!=='mac' || !board.middleStacked || board.closed) return;
+    updateBoard({...board,closed:true});
+    setSelected(null);
+    setNotice('Couronne posée. Big Mac fermé, prêt à vérifier !');
   }
   function submit() {
     if (!recipe || !inFlight) return;
@@ -195,48 +169,56 @@ export function App() {
     setReceipt({recipe,issues,number:orderNumber});
     setStation(s=>({...s,history:record(s.history,recipe,issues,mode)}));
   }
-  function tile(item:Ingredient,quick=false) {
+  function tile(item:Ingredient) {
     const count = board.placed.filter(p=>p.id===item.id).reduce((n,p)=>n+p.quantity,0);
-    return <button key={item.id} type="button" className={`tile${quick?' quick-tile':''}`} aria-pressed={selected===item.id || board.bread===item.id}
-      onClick={()=>selectFromClick(item.id)} disabled={!inFlight} data-item={item.id}>
-      <span className="food-thumb grip" onPointerDown={e=>pointerDown(e,item.id)} onPointerMove={pointerMove}
-        onPointerUp={end=>endDrag(end)} onPointerCancel={end=>endDrag(end,true)} onLostPointerCapture={end=>endDrag(end,true)}>
-        <Food id={item.id}/>
-      </span>
+    return <button key={item.id} type="button" className="tile" aria-pressed={selected===item.id || board.bread===item.id}
+      onClick={()=>select(item.id)} disabled={!inFlight || (board.middleStacked && item.tab!=='Pain') || (board.closed && item.tab!=='Pain')} data-item={item.id}>
+      <span className="food-thumb"><Food id={item.id}/></span>
       <span>{item.name}{item.id==='mac' && <small className="three-parts-label">3 pièces</small>}</span>
       {item.group?.startsWith('Bœuf') && <small>{item.group.split(' · ')[1]}</small>}
       {station.arabic && item.ar && <small lang="ar" dir="rtl">{item.ar}</small>}
       {count>0 && <span className="badge" aria-label={`Quantité posée ${count}`}>{count}</span>}
     </button>;
   }
+  function layerImages(parts:Placement[], sharingZone:boolean) {
+    return parts.flatMap((part,index)=>{
+      const copies=part.measure==='grams' ? 1 : Math.min(part.quantity,sharingZone ? 20 : 6);
+      return Array.from({length:copies},(_,copy)=>{
+        const before=parts.slice(0,index).reduce((n,p)=>n+(p.measure==='grams'?1:Math.min(p.quantity,20)),0);
+        const position=before+copy;
+        const size=sharingZone?24:part.id==='pickles'?36:part.id==='tomato'?69:part.measure==='application'?69:85;
+        const x=sharingZone ? (position%4-1.5)*20 : (part.x ?? 0)*.62+(copy%2?7:-4)+(index%3-1)*3;
+        const y=sharingZone ? (Math.floor(position/4)%4-1.5)*16 : (part.y ?? 0)*.62+(copy%2?-4:3)+(index%3-1)*4;
+        return <span key={`${index}-${copy}`} className="food-layer placed" style={{width:`${size}%`,transform:`translate(calc(-50% + ${x*100/size}%),calc(-50% + ${y*100/size}%)) rotate(${(position%7-3)*6}deg)`}}>
+          <Food id={part.id}/>
+        </span>;
+      });
+    });
+  }
   function zone(target:Target) {
     const parts=board.placed.filter(p=>p.target===target);
     const count=parts.reduce((n,p)=>n+(p.measure==='grams' ? 1 : p.quantity),0);
-    return <div key={target} className={`drop ${target} ${ghost?.over===target?'over':''}`}>
-      <button type="button" className={`surface ${board.bread || sharing ? 'has-base' : ''}`} data-drop={target} aria-label={targetNames[target]}
-        disabled={!inFlight} onClick={()=>{if(Date.now()>=suppressClick.current) selected ? place(selected,target) : setDetail(detail===target ? null : target);}}>
+    const isTopClosed=board.closed && target==='top';
+    const isBottomStack=board.middleStacked && target==='bottom';
+    return <div key={target} className={`drop ${target} ${selected && canPlace(selected,target)?'can-tap':''} ${isTopClosed?'used-crown':''}`}>
+      <button type="button" className={`surface ${board.bread || sharing ? 'has-base' : ''}`} aria-label={targetNames[target]}
+        disabled={!inFlight || board.closed} onClick={()=>selected ? place(selected,target) : setDetail(detail===target ? null : target)}>
         {!board.bread && !sharing && <span className="empty-ring"><Icon name="plus"/></span>}
-        {board.bread && <span className="food-layer bun"><Food id={board.bread} half={target} expanded/></span>}
+        {board.bread && !isTopClosed && <span className="food-layer bun"><Food id={board.bread} half={target} expanded/></span>}
         {sharing && <span className="food-layer tray-base"><Food id="boxShare"/></span>}
-        {parts.flatMap((part,index)=>{
-          const copies=part.measure==='grams' ? 1 : Math.min(part.quantity,sharing ? 20 : 6);
-          return Array.from({length:copies},(_,copy)=>{
-            const before=parts.slice(0,index).reduce((n,p)=>n+(p.measure==='grams'?1:Math.min(p.quantity,20)),0);
-            const position=before+copy;
-            const size=sharing?24:part.id==='pickles'?36:part.id==='tomato'?69:part.measure==='application'?69:85;
-            const x=sharing ? (position%4-1.5)*20 : (part.x ?? 0)*.62+(copy%2?7:-4)+(index%3-1)*3;
-            const y=sharing ? (Math.floor(position/4)%4-1.5)*16 : (part.y ?? 0)*.62+(copy%2?-4:3)+(index%3-1)*4;
-            return <span key={`${index}-${copy}`} className="food-layer placed" style={{width:`${size}%`,transform:`translate(calc(-50% + ${x*100/size}%),calc(-50% + ${y*100/size}%)) rotate(${(position%7-3)*6}deg)`}}>
-              <Food id={part.id}/>
-            </span>;
-          });
-        })}
+        {!isTopClosed && layerImages(parts,sharing)}
+        {isBottomStack && <>
+          <span className="food-layer bun stacked-middle"><Food id="mac" half="middle" expanded/></span>
+          {layerImages(board.placed.filter(p=>p.target==='middle'),false)}
+        </>}
+        {board.closed && target==='bottom' && <span className="food-layer bun final-crown"><Food id="mac" half="top"/></span>}
+        {isTopClosed && <span className="transfer-placeholder">Couronne<br/>posée ✓</span>}
       </button>
-      <button type="button" className="zone-label" disabled={!parts.length || !inFlight} onClick={()=>setDetail(detail===target?null:target)}
-        aria-expanded={detail===target}>{targetNames[target]}{count>0 && ` · ${count}`}</button>
+      <button type="button" className="zone-label" disabled={!inFlight} onClick={()=>setDetail(detail===target?null:target)}
+        aria-expanded={detail===target}>{targetNames[target]}{count>0 && ` · ${count}`}{isBottomStack?' · + intermédiaire':''}</button>
     </div>;
   }
-  return <div className="app" onPointerDownCapture={()=>{suppressClick.current=0;}}>
+  return <div className="app">
     <header className="masthead">
       <a className="brand" href="./" aria-label="SHIFT Atelier assemblage"><span>SHIFT<span>!</span></span><small>ATELIER ASSEMBLAGE</small></a>
       <div className="header-actions">
@@ -258,13 +240,17 @@ export function App() {
           <div className="station">
             <div className="worktop">
               <div className="worktop-head"><h2>Plan de montage</h2><button className="undo" aria-label="Annuler la dernière action" onClick={undoPlacement} disabled={!undo.length || !inFlight}><Icon name="undo"/></button></div>
-              <div className={`board ${targets.length===3?'three-buns':''} ${sharing?'sharing':''}`}>
+              <div className={`board ${board.bread==='mac'?'three-buns':''} ${board.middleStacked?'middle-stacked':''} ${sharing?'sharing':''}`}>
                 <div className={`zones zones-${targets.length}`}>{targets.map(zone)}</div>
               </div>
-              {targets.length===3 && <p className="bun-guide">Big Mac : 3 pièces · 2 surfaces de préparation + 1 couronne</p>}
-              <div className="station-note" role="status">{notice || (sharing ? 'Dépose les pièces dans la barquette' : board.bread ? 'Glisse sur la section de ton choix. L’ordre ketchup / moutarde est libre.' : 'Choisis un pain pour commencer')}</div>
+              {board.bread==='mac' && <div className="bigmac-action">
+                {!board.middleStacked ? <button className="stack-btn" type="button" disabled={!inFlight} onClick={stackMiddle}>① Poser l’intermédiaire entier sur le talon →</button>
+                  : !board.closed ? <button className="stack-btn" type="button" disabled={!inFlight} onClick={closeMac}>② Fermer avec la couronne (haut) →</button>
+                  : <span className="bigmac-done">✓ Intermédiaire empilé, couronne posée</span>}
+                <small>On transfère le pain intermédiaire AVEC ses ingrédients.</small>
+              </div>}
+              <div className="station-note" role="status">{notice || (sharing ? 'Sélectionne les pièces puis touche la barquette.' : board.bread ? 'Choisis l’ingrédient en bas, puis touche le pain. Ketchup et moutarde : ordre libre.' : 'Choisis un pain pour commencer.')}</div>
             </div>
-            <aside className="quick" aria-label="Sauces à portée de main">{sauceIds.map(id=>tile(items[id],true))}</aside>
           </div>
           {mode==='rush' && <div className="rush"><span>File · {queue.length}</span><span>{queue.slice(1,3).map(r=>r.name).join(' · ')}</span><label><input type="checkbox" checked={timed} onChange={e=>{setTimed(e.target.checked);setStarted(e.target.checked?Date.now():null);setSeconds(90);}}/> {timed ? `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}` : 'Chrono'}</label></div>}
         </section>
@@ -293,9 +279,12 @@ export function App() {
               {measure==='grams' ? <label className="gram-input"><input aria-label="Grammes par dépôt" type="number" step=".01" min=".01" max="100" value={quantity}
                 onChange={e=>{const value=e.target.valueAsNumber;if(value>0&&value<=100)setQuantity(value);}}/> g</label> : <output>{quantity} {units[measure]}</output>}<button aria-label="Augmenter la quantité" onClick={()=>setQuantity(Math.min(measure==='grams'?100:30,Math.round((quantity+1)*100)/100))}>+</button>
               <button className="qty-clear" aria-label="Désélectionner" onClick={()=>setSelected(null)}>×</button></div>}
-            <div className="stock" ref={trayRef}>
+            {chose && <div className="tap-hint">Touche le pain en haut, ou choisis directement :
+              <div className="tap-shortcuts">{targets.map(t=><button type="button" key={t} disabled={!canPlace(chose.id,t)} onClick={()=>place(chose.id,t)}>{targetNames[t]}</button>)}</div>
+            </div>}
+            <div className="stock">
               {(sharing && tab==='Pain' ? 'Protéines' : tab)==='Protéines' ? proteinGroups.map(group=><div key={group} className="ingredient-group"><h3>{group}</h3><div className="tiles">{ingredients.filter(i=>i.group===group || (group==='Bœuf' && i.group?.startsWith('Bœuf'))).map(i=>tile(i))}</div></div>)
-                : <div className="tiles">{ingredients.filter(i=>i.tab===tab && !sauceIds.includes(i.id)).map(i=>tile(i))}</div>}
+                : <div className="tiles">{ingredients.filter(i=>i.tab===tab).map(i=>tile(i))}</div>}
             </div>
           </section>
           <footer className="controls">
@@ -307,7 +296,6 @@ export function App() {
         {mode==='review' && first.length>0 && <button className="secondary" onClick={()=>changeMode('guided')}>Reprendre le premier tour</button>}</section>}
       {storageFailed && <p className="storage" role="alert">Stockage indisponible. La progression restera dans cet onglet.</p>}
     </main>
-    {ghost && <div className="ghost" style={{left:ghost.x,top:ghost.y}}><Food id={ghost.id}/></div>}
     {panel==='stats' && <StatsPanel all={all} history={history} close={()=>setPanel(null)}/>}
     {panel==='library' && <LibraryPanel all={all} arabic={station.arabic} close={()=>setPanel(null)}
       play={id=>{resetAssembly();setMode('guided');setPractice(id);setPanel(null);}}

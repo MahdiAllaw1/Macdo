@@ -69,3 +69,19 @@ Si le site s'affiche toujours comme l'ancienne version, ferme puis rouvre l'ongl
 - [McDonald's Grand'Place](https://www.mcdonalds.fr/restaurants/mcdonalds-grenoble-grand-place/192)
 - [McDonald's France, pains et buns](https://m.mcdonalds.fr/mcdonalds-en-france/big-questions-pro/pain-vs-bun)
 - [Déployer Vite sur GitHub Pages](https://vite.dev/guide/static-deploy.html#github-pages)
+
+
+## Interface tactile, mise à jour Big Mac (v2)
+
+- **Sur Firefox iPhone :** toucher un ingrédient, puis la face du pain où il doit être posé. Aucun geste de glisser-déposer n’est requis.
+- Les commandes affichent **couronne (haut) à gauche** et **talon (bas) à droite**, sans barre latérale de sauces.
+- Ketchup, moutarde et ranch sont les **trois premiers choix de l’onglet Sauces uniquement**.
+- Toute la page défile normalement : ni la commande, ni les boutons, ni le catalogue ne sont figés, et le catalogue ne crée plus de défilement imbriqué.
+- Sur Big Mac, préparer le talon et le pain intermédiaire séparément. Cliquer sur **« Poser l’intermédiaire entier sur le talon »** : la tranche de pain et ses garnitures deviennent une couche au-dessus du talon. Cliquer ensuite **« Fermer avec la couronne »**. Les deux gestes font partie du contrôle de la commande.
+- Si un ingrédient doit être rectifié après l’empilage, utiliser **Annuler** afin de revenir à l’état ouvert.
+- Après mise à niveau depuis les anciennes versions, **Big Mac est re-proposé une fois** pour pratiquer le nouvel assemblage, sans effacer les autres résultats.
+- L’emballage reste exclu des commandes et du score.
+
+### Déployer sur GitHub Pages
+
+Le projet s’appelle `Macdo` sur GitHub, donc `vite.config.ts` construit toujours les fichiers sous `/Macdo/`, même lors d’un `npm run build` local. Le serveur `npm run dev` utilise `/`. Une fois les changements envoyés à la branche `main`, GitHub Actions publie normalement le site au chemin `https://mahdiallaw1.github.io/Macdo/`.

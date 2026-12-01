@@ -2,12 +2,12 @@ import { items, targetNames } from './catalogue.ts';
 import type { Recipe, Target, Measure } from './catalogue.ts';
 
 export type Placement = {id: string; target: Target; quantity: number; measure: Measure; x?: number; y?: number};
-export type Board = {bread: string | null; placed: Placement[]};
+export type Board = {bread: string | null; placed: Placement[]; middleStacked: boolean; closed: boolean};
 export type Issue = {level: 1 | 2; code: string; id: string; text: string};
 export type Attempt = {recipe: string; issues: Issue[]; practice: boolean; at: number};
 export type Mode = 'guided' | 'memory' | 'rush' | 'review';
 export type History = {attempts: Attempt[]; reviewCycles: number; reviewQueue: string[]};
-export const newBoard = (): Board => ({bread:null, placed:[]});
+export const newBoard = (): Board => ({bread:null, placed:[], middleStacked:false, closed:false});
 export const newHistory = (): History => ({attempts:[], reviewCycles:0, reviewQueue:[]});
 const name = (id: string | null) => id ? (items[id]?.name ?? id) : 'aucun';
 export const units: Record<Measure, string> = {piece:'pièce(s)', application:'dose(s)', grams:'g'};
@@ -15,6 +15,10 @@ export function grade(recipe: Recipe, board: Board): Issue[] {
   const errors: Issue[] = [];
   const issue = (level: Issue['level'], code: string, id: string, text: string) => errors.push({level, code, id, text});
   if (recipe.breadType !== board.bread) issue(1,'bread',recipe.breadType ?? 'bread',`Pain choisi : ${name(board.bread)}. Attendu : ${name(recipe.breadType)}.`);
+  if (recipe.breadType==='mac') {
+    if (!board.middleStacked) issue(1,'assembly','mac','Transfère le pain intermédiaire avec ses ingrédients sur le talon.');
+    if (!board.closed) issue(1,'closing','mac','Ferme le Big Mac en posant la couronne (haut) à la fin.');
+  }
   for (const id of new Set([...recipe.steps.map(s => s.ingredientId), ...board.placed.map(p => p.id)])) {
     const expected = recipe.steps.filter(s => s.ingredientId === id);
     const actual = board.placed.filter(p => p.id === id);

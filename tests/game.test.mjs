@@ -6,6 +6,8 @@ import { grade, newBoard, newHistory, nextReview, pending, record } from '../src
 const recipe = id => recipes.find(r => r.id === id);
 const baseline = r => ({
   bread:r.breadType,
+  middleStacked:r.breadType==='mac',
+  closed:r.breadType==='mac',
   placed:r.steps.map(s => ({id:s.ingredientId,target:s.target ?? 'bottom',quantity:s.quantity ?? 1,measure:s.measurement})),
 });
 test('all 26 regular orders reference valid station items and can be completed without packaging',()=>{
@@ -16,8 +18,8 @@ test('all 26 regular orders reference valid station items and can be completed w
   }
 });
 test('Big Mac has a separate talon, middle slice, and crown',()=>{
-  assert.deepEqual(breadSections('mac'),['bottom','middle','top']);
-  assert.deepEqual(breadSections('reg'),['bottom','top']);
+  assert.deepEqual(breadSections('mac'),['top','bottom','middle']);
+  assert.deepEqual(breadSections('reg'),['top','bottom']);
   const r=recipe('bigmac');
   const b=baseline(r);
   assert.ok(b.placed.some(p=>p.target==='bottom'));
@@ -86,4 +88,19 @@ test('review excludes successful orders and keeps failed ones only until correct
   assert.deepEqual(h.reviewQueue,['ches']);
   h=record(h,recipe('ches'),[],'review');
   assert.deepEqual(nextReview(h,ids).reviewQueue,[]);
+});
+
+test('Big Mac assembly requires transfer of whole middle bread, then crown closure',()=>{
+  const r=recipe('bigmac'),b=baseline(r);
+  b.middleStacked=false;
+  b.closed=false;
+  assert.deepEqual(new Set(grade(r,b).map(i=>i.code)),new Set(['assembly','closing']));
+  b.middleStacked=true;
+  assert.deepEqual(grade(r,b).map(i=>i.code),['closing']);
+  b.closed=true;
+  assert.deepEqual(grade(r,b),[]);
+});
+test('regular cheeseburger does not require an intermediate transfer or closing action',()=>{
+  const r=recipe('ches'),b=baseline(r);
+  assert.deepEqual(grade(r,b),[]);
 });

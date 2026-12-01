@@ -1,7 +1,7 @@
 export const tabs = ['Pain', 'Sauces', 'Garnitures', 'Protéines'] as const;
 export type Tab = typeof tabs[number] | 'Emballage';
 export type Target = 'bottom' | 'middle' | 'top' | 'tray';
-export const breadSections = (bread: string | null): Target[] => bread === 'mac' ? ['bottom','middle','top'] : bread ? ['bottom','top'] : ['tray'];
+export const breadSections = (bread: string | null): Target[] => bread === 'mac' ? ['top','bottom','middle'] : bread ? ['top','bottom'] : ['tray'];
 export type Measure = 'piece' | 'application' | 'grams';
 export type Ingredient = { id: string; name: string; tab: Tab; art: string; ar?: string; group?: string };
 const item = (id: string, name: string, tab: Tab, art = id, ar?: string, group?: string): Ingredient =>
