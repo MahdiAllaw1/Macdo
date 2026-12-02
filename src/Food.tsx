@@ -22,8 +22,8 @@ const meatShapes: Record<string,string> = {
 const sauceColors: Record<string,[string,string]> = {
   ketchup:['#d64830','#922519'],mustard:['#f8cb45','#b38420'],ranch:['#fff1d2','#c6bd95'],
   macSauce:['#f4bd70','#c58b4f'], chickenSauce:['#faf2d7','#cdc3a6'], deluxe:['#ead395','#b79c62'],
-  tasty:['#e4bc75','#a87640'], cboSauce:['#efe2ad','#c5a770'], tartar:['#f5eccb','#a9a77a'],
-  extreme:['#e9a458','#ad6839'], fishSauce:['#e9dcba','#a79268'], '280sauce':['#fff1cf','#c5ad84'],
+  tasty:['#e4bc75','#a87640'], cboSauce:['#efe2ad','#c5a770'], filetSauce:['#f5eccb','#a9a77a'],
+  extreme:['#e9a458','#ad6839'],
   butter:['#fff0aa','#cbb46c'],
 };
 function grain(seed: number) {
@@ -39,9 +39,9 @@ function grain(seed: number) {
 }
 const crumbs = grain(1308);
 const leaves = grain(8214).slice(0,27);
-const cheeses: Record<string,[string,string]> = {cheddar:['#ffd05e','#efa52b'],halfCheddar:['#ffd05e','#efa52b'],whiteCheddar:['#fff1be','#d5c18b'],gouda:['#f8db93','#cbab63'],emmental:['#fff0ad','#d7bd75']};
+const cheeses: Record<string,[string,string]> = {cheddar:['#ffd05e','#efa52b'],gouda:['#f8db93','#cbab63'],emmental:['#fff0ad','#d7bd75']};
 
-export function Food({id, half, expanded = false}: {id:string; half?: Target; expanded?: boolean}) {
+export function Food({id, half, expanded = false, halfSlice = false}: {id:string; half?: Target; expanded?: boolean; halfSlice?: boolean}) {
   const key = useId();
   const g = key + 'g', c = key + 'c';
   const art = items[id]?.art ?? id;
@@ -80,7 +80,7 @@ export function Food({id, half, expanded = false}: {id:string; half?: Target; ex
       </g>
     </>;
   } else if (cheese) {
-    const path = art === 'halfCheddar' ? 'M15 37L79 25L88 50L23 65Z' : 'M11 31L70 16L90 67L30 83Z';
+    const path = art === 'cheddar' && halfSlice ? 'M15 37L79 25L88 50L23 65Z' : 'M11 31L70 16L90 67L30 83Z';
     drawing = <><defs><linearGradient id={g} x2=".95" y2="1"><stop stopColor={cheese[0]}/><stop offset="1" stopColor={cheese[1]}/></linearGradient></defs>
       <path d={path} transform="translate(0 3)" fill={cheese[1]}/><path d={path} fill={`url(#${g})`} stroke={cheese[1]}/>
       {art==='emmental' && <path d="M42 38a4 3 0 1 0 8 0a4 3 0 1 0-8 0M59 57a3 2 0 1 0 6 0a3 2 0 1 0-6 0" fill="#dbc477"/>}

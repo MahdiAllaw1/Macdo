@@ -14,7 +14,7 @@ Simulateur personnel d’assemblage **en vue du dessus**, pour Firefox iPhone et
 
 1. Ouvre l'URL de GitHub Pages dans Firefox iPhone.
 2. Pour une commande avec pain, touche le type de pain. Le Big Mac ouvre les **trois pièces** d'un coup. Les autres burgers ouvrent deux moitiés.
-3. Fais glisser l’illustration d’un ingrédient sur le talon, le pain intermédiaire, la couronne ou la barquette. Tu peux aussi toucher un ingrédient puis sa destination. Régle les doses et les quantités avec **+ / −**.
+3. Touche un ingrédient dans la liste, puis touche le talon, le pain intermédiaire, la couronne ou la barquette. Règle les doses et les quantités avec **+ / −**. Pour le Filet-O-Fish, choisis **Cheddar → ½** avant de toucher le pain.
 4. Pour corriger une erreur avant l’évaluation, utilise la flèche d’annulation ou touche le nom d’une section pour retirer un dépôt précis.
 5. Appuie sur **« Vérifier le montage »**. Une commande ratée est enregistrée pour la révision. Tu peux continuer les autres commandes ; seules les erreurs reviendront une fois le premier tour terminé.
 6. Le bouton **Recettes et réglages** permet de vérifier et corriger les ingrédients, quantités et sections. Les corrections faites depuis l’iPhone sont sauvegardées dans **ce navigateur uniquement**.
@@ -85,3 +85,18 @@ Si le site s'affiche toujours comme l'ancienne version, ferme puis rouvre l'ongl
 ### Déployer sur GitHub Pages
 
 Le projet s’appelle `Macdo` sur GitHub, donc `vite.config.ts` construit toujours les fichiers sous `/Macdo/`, même lors d’un `npm run build` local. Le serveur `npm run dev` utilise `/`. Une fois les changements envoyés à la branche `main`, GitHub Actions publie normalement le site au chemin `https://mahdiallaw1.github.io/Macdo/`.
+
+
+## Correctif catalogue V3 (02/12/2026)
+
+Corrections confirmées par l’équipier du restaurant :
+- Seulement **Oignons** et **Oignons frits** (pas de sous-types « frais » / « réhydratés »).
+- Seulement **Cheddar**, **Emmental**, **Gouda** comme fromages ; **½ tranche** est une quantité de Cheddar, pas un fromage distinct.
+- **Double Cheeseburger** et **Double Cheese Bacon** : 2 cornichons.
+- **Filet-O-Fish** et **Double Filet-O-Fish** : Sauce Filet (au lieu de Sauce tartare).
+- **Big Tasty 1V / 2V** : Emmental et recette commune, nombre de steaks adapté.
+- **280** : Sauce McChicken ×1, suppression de la Sauce 280 imaginaire.
+- **Fish New York** et **Double** : Sauce McChicken, pas de Sauce Fish New York ; quantité exacte à confirmer.
+- **McExtreme 1V / 2V** : recette commune et nombre de steaks adapté.
+
+La progression antérieure reste sauvegardée en copie locale `shift.atelier.v2.backup` avant migration. Les recettes déjà réussies ne sont **pas répétées automatiquement** : seules les recettes en erreur reviennent dans « À retravailler ». Les tentatives précédentes ont pu être corrigées avec l’ancien catalogue ; pour vérifier un ancien succès, sélectionner une recette dans « Recettes et réglages » puis « Assembler cette recette ». Les éditions locales de ces recettes remplacées par la version corrigée sont conservées dans la copie de sauvegarde (non exportée automatiquement). Les valeurs restant `needs_verification` ne sont pas notées comme des quantités certaines.

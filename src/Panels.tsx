@@ -57,8 +57,8 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
   function commit(value:Recipe) {
     const accepted=new Set(value.breadType==='mac'?['bottom','middle','top']:value.breadType?['bottom','top']:['tray']);
     if(value.steps.some(s=>s.target&&!accepted.has(s.target))) {setMessage('Une étape vise une section absente du pain sélectionné.');return;}
-    if(value.steps.some(s=>s.quantity!==null&&(!Number.isFinite(s.quantity)||s.quantity<=0||s.quantity>(s.measurement==='grams'?100:30)||(!Number.isInteger(s.quantity)&&s.measurement!=='grams')))) {
-      setMessage('Entre une quantité valide par étape (1–30 pièces ou doses, jusqu’à 100 g).');return;
+    if(value.steps.some(s=>s.quantity!==null&&(!Number.isFinite(s.quantity)||s.quantity<=0||s.quantity>(s.measurement==='grams'?100:30)||(!Number.isInteger(s.quantity) && !(s.ingredientId==='cheddar' && s.measurement==='piece' && s.quantity===0.5) && s.measurement!=='grams')))) {
+      setMessage('Entre 1–30 pièces/doses, ½ tranche pour le cheddar, ou jusqu’à 100 g.');return;
     }
     const steps=value.steps.map((s,i)=>({...s,sequence:i+1,verificationStatus:s.quantity===null||s.target===null?'needs_verification' as const:s.verificationStatus}));
     save({...value,steps,needsVerification:Boolean(value.notes.trim()||steps.some(s=>s.verificationStatus==='needs_verification'))});
@@ -86,7 +86,7 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
             {ingredients.filter(i=>i.tab!=='Pain'&&i.tab!=='Emballage').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
           <label>Section<select value={s.target??''} onChange={e=>step(i,{target:(e.target.value||null) as Target|null})}>
             <option value="">À confirmer</option>{Object.entries(targetNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
-          <label>Quantité<input type="number" step={s.measurement==='grams'?'.01':'1'} min={s.measurement==='grams'?'0.01':'1'} value={s.quantity??''} placeholder="À confirmer" onChange={e=>step(i,{quantity:e.target.value===''?null:Number(e.target.value)})}/></label>
+          <label>Quantité<input type="number" step={s.measurement==='grams'?'.01':s.ingredientId==='cheddar'&&s.measurement==='piece'?'.5':'1'} min={s.measurement==='grams'?'0.01':s.ingredientId==='cheddar'&&s.measurement==='piece'?'.5':'1'} value={s.quantity??''} placeholder="À confirmer" onChange={e=>step(i,{quantity:e.target.value===''?null:Number(e.target.value)})}/></label>
           <label>Unité<select value={s.measurement} onChange={e=>step(i,{measurement:e.target.value as Measure})}>
             {Object.entries(units).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
         </div>

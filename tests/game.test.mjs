@@ -104,3 +104,68 @@ test('regular cheeseburger does not require an intermediate transfer or closing 
   const r=recipe('ches'),b=baseline(r);
   assert.deepEqual(grade(r,b),[]);
 });
+
+test('station catalogue has exactly two onion choices and three real cheese varieties',()=>{
+  const garnishes=Object.values(items).filter(i=>i.tab==='Garnitures');
+  assert.deepEqual(garnishes.filter(i=>i.id.toLowerCase().includes('onion')).map(i=>i.name).sort(),
+    ['Oignons','Oignons frits']);
+  assert.deepEqual(garnishes.filter(i=>['cheddar','emmental','gouda'].includes(i.id)).map(i=>i.name).sort(),
+    ['Cheddar','Emmental','Gouda']);
+  for(const id of ['rawOnion','choppedOnion','whiteCheddar','halfCheddar','fishSauce','280sauce','tartar']){
+    assert.equal(items[id],undefined,`obsolete ingredient ${id}`);
+    assert.ok(recipes.every(r=>!r.steps.some(s=>s.ingredientId===id)));
+  }
+});
+test('both double-cheese products use TWO cornichons',()=>{
+  for(const id of ['doubleches','doublebacon']){
+    const r=recipe(id);
+    assert.equal(r.steps.filter(s=>s.ingredientId==='pickles').reduce((n,s)=>n+s.quantity,0),2);
+    const b=baseline(r);
+    b.placed.find(p=>p.id==='pickles').quantity=1;
+    assert.ok(grade(r,b).some(i=>i.level===2&&i.id==='pickles'));
+  }
+});
+test('Filet sauce only for filets, and half-cheddar is a half quantity not a new cheese',()=>{
+  for(const id of ['filet','doublefilet']){
+    const r=recipe(id);
+    assert.ok(r.steps.some(s=>s.ingredientId==='filetSauce'));
+    assert.ok(!r.steps.some(s=>s.ingredientId==='tartar'));
+  }
+  assert.equal(recipe('filet').steps.find(s=>s.ingredientId==='cheddar').quantity,0.5);
+  const b=baseline(recipe('filet'));
+  assert.deepEqual(grade(recipe('filet'),b),[]);
+  b.placed.find(p=>p.id==='cheddar').quantity=1;
+  assert.ok(grade(recipe('filet'),b).some(i=>i.level===2&&i.id==='cheddar'));
+});
+test('280 requires exactly one McChicken sauce instead of nonexistent 280 sauce',()=>{
+  const r=recipe('280');
+  assert.equal(r.steps.find(s=>s.ingredientId==='chickenSauce')?.quantity,1);
+  assert.equal(r.steps.find(s=>s.ingredientId==='chickenSauce')?.verificationStatus,'verified');
+});
+test('both Fish New York products use McChicken sauce and Emmental',()=>{
+  for(const id of ['fishny','fishny2']){
+    const r=recipe(id);
+    assert.ok(r.steps.some(s=>s.ingredientId==='chickenSauce'));
+    assert.ok(r.steps.some(s=>s.ingredientId==='emmental'));
+    assert.ok(!r.steps.some(s=>s.ingredientId==='whiteCheddar'));
+  }
+});
+function total(r,id){return r.steps.filter(s=>s.ingredientId===id).reduce((n,s)=>n+(s.quantity??0),0);}
+function nonProteinSignature(r,protein){return r.steps.filter(s=>s.ingredientId!==protein).map(s=>[s.ingredientId,s.quantity,s.target,s.measurement]);}
+test('1V and 2V Big Tasty share ingredients except beef4 count and use Emmental',()=>{
+  const one=recipe('tasty1'),two=recipe('tasty2');
+  assert.deepEqual(nonProteinSignature(one,'beef4'),nonProteinSignature(two,'beef4'));
+  assert.equal(total(one,'beef4'),1);assert.equal(total(two,'beef4'),2);
+  assert.equal(total(one,'emmental'),2);assert.equal(total(two,'emmental'),2);
+});
+test('1V and 2V McExtreme share ingredients except beef3 count',()=>{
+  const one=recipe('extreme1'),two=recipe('extreme2');
+  assert.deepEqual(nonProteinSignature(one,'beef3'),nonProteinSignature(two,'beef3'));
+  assert.equal(total(one,'beef3'),1);assert.equal(total(two,'beef3'),2);
+  assert.equal(total(one,'gouda'),2);assert.equal(total(two,'gouda'),2);
+});
+test('Fish New York regular and double share same garnitures except fish count',()=>{
+  const one=recipe('fishny'),two=recipe('fishny2');
+  assert.deepEqual(nonProteinSignature(one,'fish'),nonProteinSignature(two,'fish'));
+  assert.equal(total(one,'fish'),1);assert.equal(total(two,'fish'),2);
+});

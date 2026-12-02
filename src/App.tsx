@@ -8,23 +8,41 @@ import { LibraryPanel, StatsPanel } from './Panels';
 
 const modes: Record<Mode, string> = {guided:'Guidé', memory:'Mémoire', rush:'Rush', review:'À retravailler'};
 const progressKey = 'shift.atelier.v1';
+// These built-in recipes changed in V3. Personal edits to these exact recipes
+// are backed up before the corrected catalogue takes precedence.
+const changedRecipesV3 = new Set([
+  'bigmac','ches','hamb','doubleches','doublebacon','filet','doublefilet',
+  'royalcheese','royalbacon','royaldeluxe','tasty1','tasty2','extreme1','extreme2',
+  '280','fishny','fishny2',
+]);
 type Station = {version:number; history:History; edited:Record<string,Recipe>; order:string[]; arabic:boolean};
-const fresh = (): Station => ({version:2,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
+const fresh = (): Station => ({version:3,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
 function restore(): Station {
   try {
     const saved = localStorage.getItem(progressKey);
     if (!saved) return fresh();
     const old = {...fresh(), ...JSON.parse(saved)} as Station;
-    // Existing players may have been wrongly marked as failed solely because
-    // ketchup was placed before moutarde, or because packaging was not selected.
+    // Back up an earlier user's progress and manual edits before reconciling the
+    // catalogue. This avoids silently losing custom recipes on an app update.
+    if (old.version < 3 && !localStorage.getItem('shift.atelier.v2.backup')) {
+      try { localStorage.setItem('shift.atelier.v2.backup',saved); } catch { /* storage may be full */ }
+    }
     const attempts = (old.history?.attempts ?? [])
       .filter(attempt => old.version >= 2 || attempt.recipe !== 'bigmac')
-      .map(attempt => ({
-      ...attempt,
-      issues: attempt.issues.filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging'),
-    }));
-    const correctedHistory = {...old.history, attempts, reviewQueue: old.history.reviewQueue || []};
-    return {...old, version:2, history: nextReview(correctedHistory, old.order)};
+      .map(attempt => ({...attempt,
+        // Do not force earlier successful products back into the queue; the
+        // employee explicitly wants repetitions only for failed products.
+        // Remove obsolete checks against retired catalogue components.
+        issues: (attempt.issues ?? []).filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging' &&
+          !(old.version < 3 && ['rawOnion','choppedOnion','whiteCheddar','halfCheddar','fishSauce','280sauce','tartar'].includes(issue.id))),
+      }));
+    // Edited recipes for changed products are saved in the versioned backup.
+    // The new authoritative catalogue takes precedence over obsolete ingredient IDs.
+    const edited = old.version < 3
+      ? Object.fromEntries(Object.entries(old.edited ?? {}).filter(([id]) => !changedRecipesV3.has(id))) as Record<string,Recipe>
+      : old.edited;
+    const correctedHistory = {...old.history, attempts, reviewQueue: old.version < 3 ? [] : (old.history.reviewQueue || [])};
+    return {...old, version:3, edited, history: nextReview(correctedHistory, old.order)};
   } catch { return fresh(); }
 }
 type Receipt = {recipe:Recipe; issues:Issue[]; number:number};
@@ -182,7 +200,7 @@ export function App() {
   }
   function layerImages(parts:Placement[], sharingZone:boolean) {
     return parts.flatMap((part,index)=>{
-      const copies=part.measure==='grams' ? 1 : Math.min(part.quantity,sharingZone ? 20 : 6);
+      const copies=part.measure==='grams' ? 1 : Math.ceil(Math.min(part.quantity,sharingZone ? 20 : 6));
       return Array.from({length:copies},(_,copy)=>{
         const before=parts.slice(0,index).reduce((n,p)=>n+(p.measure==='grams'?1:Math.min(p.quantity,20)),0);
         const position=before+copy;
@@ -190,7 +208,7 @@ export function App() {
         const x=sharingZone ? (position%4-1.5)*20 : (part.x ?? 0)*.62+(copy%2?7:-4)+(index%3-1)*3;
         const y=sharingZone ? (Math.floor(position/4)%4-1.5)*16 : (part.y ?? 0)*.62+(copy%2?-4:3)+(index%3-1)*4;
         return <span key={`${index}-${copy}`} className="food-layer placed" style={{width:`${size}%`,transform:`translate(calc(-50% + ${x*100/size}%),calc(-50% + ${y*100/size}%)) rotate(${(position%7-3)*6}deg)`}}>
-          <Food id={part.id}/>
+          <Food id={part.id} halfSlice={part.id==='cheddar' && part.quantity<1}/>
         </span>;
       });
     });
@@ -275,9 +293,13 @@ export function App() {
             <nav className="ingredient-tabs" aria-label="Familles d’ingrédients">
               {(sharing ? tabs.filter(x=>x==='Protéines') : tabs).map(value=><button key={value} aria-pressed={value===(sharing&&tab==='Pain'?'Protéines':tab)} onClick={()=>setTab(value)}>{value}</button>)}
             </nav>
-            {chose && <div className="quantity"><span>{chose.name}</span><button aria-label="Réduire la quantité" onClick={()=>setQuantity(Math.max(measure==='grams'?.01:1,Math.round((quantity-1)*100)/100))} disabled={quantity<=(measure==='grams'?.01:1)}>−</button>
+            {chose && <div className="quantity"><span>{chose.name}</span>
+              <button aria-label="Réduire la quantité" onClick={()=>setQuantity(Math.max(measure==='grams'?.01:chose.id==='cheddar'?.5:1,quantity===1&&chose.id==='cheddar'&&measure==='piece'?.5:Math.round((quantity-1)*100)/100))}
+                disabled={quantity<=(measure==='grams'?.01:chose.id==='cheddar'?.5:1)}>−</button>
               {measure==='grams' ? <label className="gram-input"><input aria-label="Grammes par dépôt" type="number" step=".01" min=".01" max="100" value={quantity}
-                onChange={e=>{const value=e.target.valueAsNumber;if(value>0&&value<=100)setQuantity(value);}}/> g</label> : <output>{quantity} {units[measure]}</output>}<button aria-label="Augmenter la quantité" onClick={()=>setQuantity(Math.min(measure==='grams'?100:30,Math.round((quantity+1)*100)/100))}>+</button>
+                onChange={e=>{const value=e.target.valueAsNumber;if(value>0&&value<=100)setQuantity(value);}}/> g</label> : <output>{quantity===.5?'½':quantity} {units[measure]}</output>}
+              {chose.id==='cheddar'&&measure==='piece'&&<button type="button" aria-label="Une demi-tranche de Cheddar" title="Une demi-tranche de Cheddar" onClick={()=>setQuantity(.5)}>½</button>}
+              <button aria-label="Augmenter la quantité" onClick={()=>setQuantity(Math.min(measure==='grams'?100:30,quantity===.5&&chose.id==='cheddar'&&measure==='piece'?1:Math.round((quantity+1)*100)/100))}>+</button>
               <button className="qty-clear" aria-label="Désélectionner" onClick={()=>setSelected(null)}>×</button></div>}
             {chose && <div className="tap-hint">Touche le pain en haut, ou choisis directement :
               <div className="tap-shortcuts">{targets.map(t=><button type="button" key={t} disabled={!canPlace(chose.id,t)} onClick={()=>place(chose.id,t)}>{targetNames[t]}</button>)}</div>
