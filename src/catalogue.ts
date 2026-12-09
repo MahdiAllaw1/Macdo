@@ -1,7 +1,7 @@
 export const tabs = ['Pain', 'Sauces', 'Garnitures', 'Protéines'] as const;
 export type Tab = typeof tabs[number] | 'Emballage';
 export type Target = 'bottom' | 'middle' | 'top' | 'tray';
-export const breadSections = (bread: string | null): Target[] => bread === 'mac' ? ['top','bottom','middle'] : bread ? ['top','bottom'] : ['tray'];
+export const breadSections = (bread: string | null): Target[] => bread?.startsWith('wrap') ? ['tray'] : bread ? ['top','bottom'] : ['tray'];
 export type Measure = 'piece' | 'application' | 'grams';
 export type Ingredient = { id: string; name: string; tab: Tab; art: string; ar?: string; group?: string };
 const item = (id: string, name: string, tab: Tab, art = id, ar?: string, group?: string): Ingredient =>
@@ -14,16 +14,23 @@ const pack = (id: string, name: string, art = 'paper') => item(id, name, 'Emball
 export const ingredients = [
   bread('reg', 'Pain Reg'), bread('mac', 'Pain Mac'), bread('royal', 'Pain Royal'), bread('280bun', 'Pain 280'),
   bread('cboBun', 'Pain CBO'), bread('arch', 'Pain Big Arch'), bread('muffin', 'Pain muffin'),
+  bread('wrapSmall', 'Galette P’tit Wrap'), bread('wrapLarge', 'Grande galette McWrap'),
+  bread('onionBun', 'Pain oignons & fromage'), bread('baoBun', 'Pain Bao'), bread('croqueBun', 'Pain Croque'),
   sauce('ketchup', 'Ketchup', 'كاتشب'), sauce('mustard', 'Moutarde', 'خردل'), sauce('ranch', 'Ranch', 'رانش'),
   sauce('macSauce', 'Sauce Big Mac'), sauce('chickenSauce', 'Sauce McChicken'), sauce('deluxe', 'Sauce Deluxe'),
   sauce('tasty', 'Sauce Big Tasty'), sauce('cboSauce', 'Sauce CBO'), sauce('filetSauce', 'Sauce Filet'),
   sauce('extreme', 'Sauce McExtreme'),
+  sauce('beaufortSauce','Sauce Beaufort'), sauce('soySauce','Sauce soja Nagi Bao'),
+  sauce('cheddarSauce','Sauce cheddar fondu'), sauce('wrapSauce','Sauce McWrap (nom à confirmer)'),
   garnish('lettuce', 'Salade Mac', 'خسّ'), garnish('onion', 'Oignons', 'بصل', 'onion'),
   garnish('friedOnion', 'Oignons frits', 'بصل مقلي مقرمش'),
   garnish('pickles', 'Cornichons', 'مخلل خيار'), garnish('cheddar', 'Cheddar', 'جبنة شيدر'),
   garnish('gouda', 'Gouda', 'جبنة غودا'),
   garnish('emmental', 'Emmental'), garnish('tomato', 'Tomate', 'بندورة'),
   garnish('bacon', 'Bacon'), garnish('egg', 'Œuf', 'بيضة'), garnish('butter', 'Beurre', 'زبدة'),
+  garnish('raclette','Raclette (campagne)'), garnish('beaufort','Beaufort (campagne)'),
+  garnish('redOnionPickles','Pickles d’oignons rouges'), garnish('mixCrudites','Mix crudités'),
+  garnish('jalapeno','Jalapeños'), garnish('ham','Jambon'),
   protein('beef10', 'Steak 10:1', 'Bœuf 10:1 · gauche', 'beef'),
   protein('beef4', 'Steak 4:1', 'Bœuf 4:1 · milieu', 'beef'),
   protein('beef3', 'Steak 3:1', 'Bœuf 3:1 · droite', 'beef'),
@@ -31,13 +38,16 @@ export const ingredients = [
   protein('cboPatty', 'Poulet CBO', 'Poulet', 'chicken'), protein('nugget', 'Chicken McNugget', 'Poulet'),
   protein('delight', 'Chicken Delight', 'Poulet'), protein('fish', 'Filet de poisson pané', 'Poisson'),
   protein('veggieNugget', 'Veggie McPlant Nugget', 'Veggie', 'nugget'),
+  protein('potatoPancake','Galette de pomme de terre','Campagnes','nugget'),
+  protein('baoChicken','Poulet pané Nagi Bao','Campagnes','chicken'),
+  protein('veggiePatty','Spécialité veggie panée','Veggie','chicken'),
   pack('paperReg', 'Papier Reg'), pack('paperRoyal', 'Papier Royal'), pack('paperTasty', 'Papier Big Tasty'),
   pack('paperCbo', 'Papier CBO'), pack('paper280', 'Papier 280'), pack('paperExtreme', 'Papier McExtreme'),
   pack('paperFish', 'Papier poisson'), pack('paperMuffin', 'Papier muffin'),
   pack('boxMac', 'Boîte Big Mac', 'box'), pack('boxShare', 'Boîte à emporter', 'box'), pack('trayShare', 'Bol sur place', 'bowl'),
 ];
 export const items = Object.fromEntries(ingredients.map(i => [i.id, i]));
-export const targetNames: Record<Target, string> = {bottom:'Talon (bas)', middle:'Pain intermédiaire', top:'Couronne (haut)', tray:'Barquette'};
+export const targetNames: Record<Target, string> = {bottom:'Talon (bas)', middle:'Pain intermédiaire', top:'Couronne (haut)', tray:'Galette / barquette'};
 export type Step = {ingredientId: string; quantity: number | null; target: Target | null; sequence: number;
   measurement: Measure; verificationStatus: 'verified' | 'needs_verification'};
 export type Recipe = {id: string; name: string; category: string; breadType: string | null; steps: Step[];
@@ -76,9 +86,11 @@ const fishNy = (fishCount: 1 | 2): Row[] => [
 ];
 export const recipes: Recipe[] = [
   make('bigmac','Big Mac',b10,'mac','boxMac',[
-    ['macSauce',1],['onion',null,'bottom','grams'],salad,['cheddar',1],['beef10',1],
-    ['macSauce',1,'middle'],['onion',null,'middle','grams'],['lettuce',null,'middle','grams'],['pickles',2,'middle'],['beef10',1,'middle'],
-  ],'Confirmer les grammages et l’ordre relatif salade/oignons.'),
+    // Haut gauche = pain intermédiaire posé sur la couronne dès le départ.
+    ['macSauce',1,'top'],['onion',null,'top','grams'],['lettuce',null,'top','grams'],['pickles',2,'top'],['beef10',1,'top'],
+    // Bas droite = talon avec cheddar au lieu des cornichons.
+    ['macSauce',1,'bottom'],['onion',null,'bottom','grams'],['lettuce',null,'bottom','grams'],['cheddar',1,'bottom'],['beef10',1,'bottom'],
+  ],'Deux faces seulement : haut = couronne + intermédiaire déjà ensemble, bas = talon. Inversion complète des deux garnitures acceptée. Grammages à confirmer.'),
   make('ches','Cheeseburger',b10,'reg','paperReg',[...regBase,['cheddar',1],['beef10',1]],'Confirmer les doses et les quantités d’oignons habituels, si présents.'),
   make('mcchicken','McChicken',chicken,'royal',null,[['chickenSauce',2],salad,['mcChicken',1]],'Confirmer le grammage de salade.'),
   make('hamb','Hamburger',b10,'reg','paperReg',[...regBase,['beef10',1]],'Confirmer les doses et les quantités d’oignons habituels, si présents.'),
@@ -104,5 +116,77 @@ export const recipes: Recipe[] = [
   make('eggches','Egg & Cheese McMuffin',fishEgg,'muffin',null,[['butter',null],['egg',1],['cheddar',1]],'Confirmer le beurre. Le panneau indique une base beurrée.'),
   make('eggbacon','Egg & Bacon McMuffin',fishEgg,'muffin',null,[['butter',null],['bacon',2],['egg',1],['cheddar',1]],'Confirmer le beurre. Le panneau indique une base beurrée.'),
   make('share','Boîte à partager 10 + 4',chicken,null,'service',[['nugget',10,'tray'],['delight',4,'tray']],'Le catalogue France prévoit aussi trois sauces au choix. Leur remise annexe est à confirmer localement.',photo + ' et catalogue France'),
+
+  // WRAPS : recettes publiques pour les composants, mais doses et pliage à confirmer.
+  make('ptitwrapranch','P’tit Wrap Ranch','Wraps','wrapSmall',null,[
+    ['ranch',null,'tray','application','needs_verification'],['friedOnion',null,'tray','grams'],
+    ['lettuce',null,'tray','grams'],['cheddar',0.5,'tray','piece','needs_verification'],['dealPatty',1,'tray','piece','needs_verification'],
+  ],'Ingrédients confirmés par l’équipier et catalogue national. ½ cheddar et type exact de poulet à confirmer sur place.'),
+  make('ptitwrapny','P’tit Wrap New York','Wraps','wrapSmall',null,[
+    ['wrapSauce',null,'tray','application','needs_verification'],['friedOnion',null,'tray','grams'],
+    ['cheddar',null,'tray','piece','needs_verification'],['lettuce',null,'tray','grams'],['dealPatty',1,'tray','piece','needs_verification'],
+  ],'Sauce exacte, poulet et doses non précisés par la fiche publique : à confirmer.'),
+  make('mcwrapnybacon','McWrap New York & Poulet Bacon','Wraps','wrapLarge',null,[
+    ['wrapSauce',null,'tray','application','needs_verification'],['lettuce',null,'tray','grams'],
+    ['tomato',null,'tray','piece','needs_verification'],['cheddar',null,'tray','piece','needs_verification'],
+    ['bacon',null,'tray','piece','needs_verification'],['cboPatty',null,'tray','piece','needs_verification'],
+  ],'Grand McWrap : poulet, bacon, cheddar, tomate et salade confirmés par le catalogue public. Sauce, portions et type exact de poulet à confirmer.'),
+  make('mcwrapveggie','McWrap Veggie','Wraps','wrapLarge',null,[
+    ['wrapSauce',null,'tray','application','needs_verification'],['friedOnion',null,'tray','grams'],
+    ['tomato',null,'tray','piece','needs_verification'],['lettuce',null,'tray','grams'],
+    ['cheddar',null,'tray','piece','needs_verification'],['veggieNugget',null,'tray','piece','needs_verification'],
+  ],'Portions et sauce exacte à confirmer. Ingrédients : page officielle McWrap Veggie.'),
+  make('ptitwrapranchveggie','P’tit Wrap Ranch Veggie','Wraps','wrapSmall',null,[
+    ['ranch',null,'tray','application','needs_verification'],['friedOnion',null,'tray','grams'],
+    ['lettuce',null,'tray','grams'],['cheddar',null,'tray','piece','needs_verification'],['veggieNugget',null,'tray','piece','needs_verification'],
+  ],'Variante veggie. Vérifier la sauce et les portions sur la fiche locale.'),
+  make('ptitwrapnyveggie','P’tit Wrap New York Veggie','Wraps','wrapSmall',null,[
+    ['wrapSauce',null,'tray','application','needs_verification'],['friedOnion',null,'tray','grams'],
+    ['lettuce',null,'tray','grams'],['cheddar',null,'tray','piece','needs_verification'],['veggieNugget',null,'tray','piece','needs_verification'],
+  ],'Variante veggie du P’tit New York, quantités et sauce à confirmer.'),
+  // Autres produits de montage / comptage réguliers.
+  make('croque','Croque McDo','Autres','croqueBun',null,[
+    ['ham',null,'bottom','piece','needs_verification'],['emmental',null,'bottom','piece','needs_verification'],
+  ],'Le fromage et les quantités exactes doivent être vérifiés au poste : composition indicative.'),
+  make('nuggets20','Boîte 20 Chicken McNuggets','Autres',null,null,[['nugget',20,'tray']],
+    'Comptage uniquement ; pas de contrôle du papier.'),
+  make('veggie9','9 Veggie McPlant Nuggets','Autres',null,null,[['veggieNugget',9,'tray']],
+    'Variante de comptage pour l’entraînement : disponibilité du format x9 à confirmer localement.'),
+  // Campagnes présentes sur les deux panneaux photographiés, ajoutées séparément des classiques.
+  make('chickenraclette','Chicken Raclette','Campagnes','onionBun',null,[
+    ['beaufortSauce',1,'top'],['cboPatty',1,'bottom','piece','needs_verification'],
+    ['raclette',2,'bottom'],['bacon',2,'bottom'],['pickles',2,'bottom'],
+    ['friedOnion',null,'bottom','grams'],['beaufortSauce',1,'bottom'],
+  ],'Croquez la France / panneau. Vérifier l’emplacement précis de la sauce et le poids des oignons.'),
+  make('beefbeaufort','Beef Beaufort','Campagnes','onionBun',null,[
+    ['beaufortSauce',1,'top'],['beef4',1,'bottom','piece','needs_verification'],
+    ['potatoPancake',1,'bottom'],['beaufort',1,'bottom'],['redOnionPickles',null,'bottom','piece','needs_verification'],
+    ['friedOnion',null,'bottom','grams'],['beaufortSauce',1,'bottom'],
+  ],'Photo : steak type 4:1 à confirmer, quantité de pickles oignons rouges à confirmer.'),
+  make('duofromager','Duo Fromager','Campagnes','reg',null,[
+    ['beef10',1,'bottom'],['raclette',1,'bottom'],['friedOnion',null,'bottom','grams'],['beaufortSauce',1,'bottom'],
+  ],'Recette régionale : doses sauce et oignons à confirmer.'),
+  make('nagibaopoulet','Nagi Bao Poulet','Campagnes','baoBun',null,[
+    ['soySauce',null,'bottom','application','needs_verification'],['mixCrudites',null,'bottom','grams'],
+    ['cheddar',1,'bottom','piece','needs_verification'],['baoChicken',1,'bottom'],
+  ],'Campagne Blue Lock. Sauce au soja, mix crudités et pain Bao ; quantités précises à confirmer.'),
+  make('nagibaopoisson','Nagi Bao Poisson','Campagnes','baoBun',null,[
+    ['soySauce',null,'bottom','application','needs_verification'],['mixCrudites',null,'bottom','grams'],
+    ['cheddar',1,'bottom','piece','needs_verification'],['fish',1,'bottom'],
+  ],'Campagne Blue Lock. Source : panneau + page officielle ; quantités à confirmer.'),
+  make('nagibaoboeuf','Nagi Bao Bœuf','Campagnes','baoBun',null,[
+    ['soySauce',null,'bottom','application','needs_verification'],['mixCrudites',null,'bottom','grams'],
+    ['cheddar',1,'bottom','piece','needs_verification'],['beef10',2,'bottom','piece','needs_verification'],
+  ],'Campagne Blue Lock. Deux steaks d’après la page officielle ; taille et quantités à confirmer.'),
+  make('ultracheddar1','McExtreme Ultra Cheddar Jalapeño 1V','Campagnes','arch',null,[
+    ['cheddarSauce',1,'top'],['friedOnion',null,'bottom','grams'],['jalapeno',5,'bottom','piece','needs_verification'],
+    ['bacon',2,'bottom','piece','needs_verification'],['cheddar',null,'bottom','piece','needs_verification'],['beef3',1,'bottom'],
+    ['cheddarSauce',1,'bottom'],
+  ],'Campagne : image montre jalapeños et cheddar ; dosages de sauce, bacon, cheddar et viande exacte à confirmer.'),
+  make('ultracheddar2','McExtreme Ultra Cheddar Jalapeño 2V','Campagnes','arch',null,[
+    ['cheddarSauce',1,'top'],['friedOnion',null,'bottom','grams'],['jalapeno',5,'bottom','piece','needs_verification'],
+    ['bacon',2,'bottom','piece','needs_verification'],['cheddar',null,'bottom','piece','needs_verification'],['beef3',2,'bottom'],
+    ['cheddarSauce',1,'bottom'],
+  ],'Campagne : deux steaks confirmés par page officielle ; autres doses à confirmer.')
 ];
-export const nationalOnly = ['Croque McDo','Veggie McPlant Nuggets','McWrap Veggie','McWrap New York & Poulet Bacon','P’tit Wrap Ranch','P’tit Wrap Ranch Veggie','Chicken McNuggets et boîte de 20'];
+export const nationalOnly = ['Autres éditions limitées et tailles de portions non confirmées localement'];

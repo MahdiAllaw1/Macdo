@@ -242,3 +242,17 @@ h1 { font-size: clamp(22px,6vw,29px); }
 @media (min-width:600px) { .station { display:block; } .tiles { grid-template-columns:repeat(5,minmax(0,1fr)); } }
 @media (max-width:355px) { .tiles { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-height:675px) { .board.three-buns { min-height:225px; } .board.middle-stacked { min-height:165px; } }
+
+/* V4 : deux grandes faces Big Mac, intermédiaire déjà sur la couronne à gauche. */
+.board.mac-two-buns { min-height: clamp(165px,23dvh,218px); padding: 5px 7px; }
+.mac-middle-ready { width: 83%; z-index: 1; transform: translate(-50%,calc(-50% + 7px)); filter: drop-shadow(0 3px 4px #563f2833); }
+.mac-info { padding: 5px 8px; background:#f7ecdb; border-top: 1px solid #e3d1ba; color:#624e3b; font-size: 10px; text-align:center; }
+.wrap-board .surface { border-radius: 50%; aspect-ratio: 1; }
+.wrap-board .zones-1 { grid-template-columns: minmax(165px,220px); }
+.wrap-board .board { min-height: 180px; }
+.reset-all { border: 1px solid #cfafa1; border-radius: 9px; background: #fff3ec; color: #8c3730; font-size: 11px; font-weight: 750; padding: 8px; min-height: 39px; white-space: nowrap; }
+.reset-all:active { background:#eedfd1; }
+@media (max-width:380px) { .brand { gap:5px; } .brand>span { font-size:20px; } .header-actions { gap:3px; } .reset-all { font-size:10px; padding:5px; } }
+/* Food layers must appear ABOVE the pre-placed intermediate bread. */
+.mac-middle-ready { z-index: 1; }
+.food-layer.placed { z-index: 3; }

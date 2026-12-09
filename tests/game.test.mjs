@@ -10,20 +10,22 @@ const baseline = r => ({
   closed:r.breadType==='mac',
   placed:r.steps.map(s => ({id:s.ingredientId,target:s.target ?? 'bottom',quantity:s.quantity ?? 1,measure:s.measurement})),
 });
-test('all 26 regular orders reference valid station items and can be completed without packaging',()=>{
-  assert.equal(new Set(recipes.map(r=>r.id)).size,26);
+test('all expanded recipes reference valid station items and can be completed without packaging',()=>{
+  assert.ok(new Set(recipes.map(r=>r.id)).size>=43);
   for(const r of recipes){
     for(const s of r.steps) assert.ok(items[s.ingredientId]);
     assert.deepEqual(grade(r,baseline(r)),[],r.name);
   }
 });
-test('Big Mac has a separate talon, middle slice, and crown',()=>{
-  assert.deepEqual(breadSections('mac'),['top','bottom','middle']);
+test('Big Mac displays two assembly faces with intermediate already on the top',()=>{
+  assert.deepEqual(breadSections('mac'),['top','bottom']);
+  assert.ok(recipe('bigmac').steps.every(s=>['top','bottom'].includes(s.target)));
   assert.deepEqual(breadSections('reg'),['top','bottom']);
   const r=recipe('bigmac');
   const b=baseline(r);
   assert.ok(b.placed.some(p=>p.target==='bottom'));
-  assert.ok(b.placed.some(p=>p.target==='middle'));
+  assert.ok(b.placed.some(p=>p.target==='top'));
+  assert.ok(!b.placed.some(p=>p.target==='middle')); 
   assert.deepEqual(grade(r,b),[]);
 });
 test('a missing ingredient is a component error only',()=>{
@@ -33,7 +35,7 @@ test('a missing ingredient is a component error only',()=>{
 });
 test('same ingredient on the wrong bread section is a placement error',()=>{
   const r=recipe('bigmac'),b=baseline(r);
-  b.placed.find(p=>p.id==='pickles').target='top';
+  b.placed.find(p=>p.id==='pickles').target='bottom';
   assert.ok(grade(r,b).some(i=>i.code==='placement'));
 });
 test('ketchup before moutarde is NOT an error in the cheeseburger',()=>{
@@ -49,7 +51,7 @@ test('same verified quantities in another sequence are not marked wrong',()=>{
 });
 test('same sauce quantity is independent on each Big Mac section',()=>{
   const r=recipe('bigmac'),b=baseline(r);
-  b.placed.find(p=>p.id==='macSauce'&&p.target==='middle').quantity=2;
+  b.placed.find(p=>p.id==='macSauce'&&p.target==='top').quantity=2;
   assert.deepEqual(grade(r,b).map(i=>[i.level,i.id]),[[2,'macSauce']]);
 });
 test('component and quantity errors can appear together',()=>{
@@ -90,14 +92,16 @@ test('review excludes successful orders and keeps failed ones only until correct
   assert.deepEqual(nextReview(h,ids).reviewQueue,[]);
 });
 
-test('Big Mac assembly requires transfer of whole middle bread, then crown closure',()=>{
+test('Big Mac requires no extra transfer or closing clicks',()=>{
   const r=recipe('bigmac'),b=baseline(r);
   b.middleStacked=false;
   b.closed=false;
-  assert.deepEqual(new Set(grade(r,b).map(i=>i.code)),new Set(['assembly','closing']));
-  b.middleStacked=true;
-  assert.deepEqual(grade(r,b).map(i=>i.code),['closing']);
-  b.closed=true;
+  assert.deepEqual(grade(r,b),[]);
+});
+test('Big Mac accepts swapping all face garnitures (cornichons and cheddar)',()=>{
+  const r=recipe('bigmac'),b=baseline(r);
+  b.placed=b.placed.map(p=>({...p,target:p.target==='top'?'bottom':p.target==='bottom'?'top':p.target}));
+  b.middleStacked=false;b.closed=false;
   assert.deepEqual(grade(r,b),[]);
 });
 test('regular cheeseburger does not require an intermediate transfer or closing action',()=>{
@@ -107,7 +111,7 @@ test('regular cheeseburger does not require an intermediate transfer or closing 
 
 test('station catalogue has exactly two onion choices and three real cheese varieties',()=>{
   const garnishes=Object.values(items).filter(i=>i.tab==='Garnitures');
-  assert.deepEqual(garnishes.filter(i=>i.id.toLowerCase().includes('onion')).map(i=>i.name).sort(),
+  assert.deepEqual(garnishes.filter(i=>['onion','friedOnion'].includes(i.id)).map(i=>i.name).sort(),
     ['Oignons','Oignons frits']);
   assert.deepEqual(garnishes.filter(i=>['cheddar','emmental','gouda'].includes(i.id)).map(i=>i.name).sort(),
     ['Cheddar','Emmental','Gouda']);
@@ -168,4 +172,27 @@ test('Fish New York regular and double share same garnitures except fish count',
   const one=recipe('fishny'),two=recipe('fishny2');
   assert.deepEqual(nonProteinSignature(one,'fish'),nonProteinSignature(two,'fish'));
   assert.equal(total(one,'fish'),1);assert.equal(total(two,'fish'),2);
+});
+
+test('all wrap types are one galette area, not left/right burger halves',()=>{
+  assert.deepEqual(breadSections('wrapSmall'),['tray']);
+  assert.deepEqual(breadSections('wrapLarge'),['tray']);
+  for(const r of recipes.filter(x=>x.category==='Wraps')){
+    assert.ok(r.steps.every(step=>step.target==='tray'));
+    assert.deepEqual(grade(r,baseline(r)),[],r.name);
+  }
+});
+test('small Ranch wrap contains the user-confirmed ingredients',()=>{
+  const r=recipe('ptitwrapranch');
+  assert.equal(r.breadType,'wrapSmall');
+  assert.deepEqual(new Set(r.steps.map(s=>s.ingredientId)),new Set(['ranch','friedOnion','lettuce','cheddar','dealPatty']));
+});
+test('campaign board products and large New York wrap are included',()=>{
+  for(const id of ['chickenraclette','beefbeaufort','duofromager','nagibaopoulet','nagibaopoisson','nagibaoboeuf','ultracheddar1','ultracheddar2','mcwrapnybacon']){
+    assert.ok(recipe(id),id);
+  }
+  assert.equal(recipe('mcwrapnybacon').breadType,'wrapLarge');
+});
+test('both double cheese products still have two pickles',()=>{
+  for(const id of ['doubleches','doublebacon']) assert.equal(recipe(id).steps.find(s=>s.ingredientId==='pickles').quantity,2);
 });

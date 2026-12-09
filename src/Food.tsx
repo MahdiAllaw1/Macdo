@@ -11,6 +11,11 @@ const breadShapes: Record<string,[string,string,string]> = {
   cboBun:['M6 48Q6 21 29 18L72 18Q94 21 94 46Q96 69 75 78L26 78Q5 73 6 48Z','#f4bd80','#b56c37'],
   arch:[ellipse(50,49,48,41),'#e9b879','#a35c2e'],
   muffin:['M9 34Q13 16 32 12Q58 6 75 15Q91 21 93 47Q93 69 78 80Q60 90 34 85Q15 84 8 66Q3 50 9 34Z','#e7c393','#a57549'],
+  wrapSmall:[ellipse(50,49,47,45),'#f8e9c7','#c6a579'],
+  wrapLarge:[ellipse(50,49,49,47),'#f7e6be','#bfa077'],
+  onionBun:[ellipse(50,49,45,38),'#e7c48f','#ae7c48'],
+  baoBun:[ellipse(50,49,44,40),'#f8f2df','#cfc8ad'],
+  croqueBun:['M12 18L85 17L90 82L13 82Z','#eac899','#ad7844'],
 };
 const meatShapes: Record<string,string> = {
   beef:'M7 46Q4 33 17 26L26 19Q39 13 53 16Q66 13 79 20L88 26Q98 35 94 53Q94 66 83 70Q73 80 54 80Q37 84 26 77Q12 76 7 62Z',
@@ -24,6 +29,8 @@ const sauceColors: Record<string,[string,string]> = {
   macSauce:['#f4bd70','#c58b4f'], chickenSauce:['#faf2d7','#cdc3a6'], deluxe:['#ead395','#b79c62'],
   tasty:['#e4bc75','#a87640'], cboSauce:['#efe2ad','#c5a770'], filetSauce:['#f5eccb','#a9a77a'],
   extreme:['#e9a458','#ad6839'],
+  beaufortSauce:['#eee0ab','#baad6c'],soySauce:['#905c35','#533d2a'],
+  cheddarSauce:['#ffce54','#da912a'],wrapSauce:['#f7e5cd','#c9aa8d'],
   butter:['#fff0aa','#cbb46c'],
 };
 function grain(seed: number) {
@@ -39,7 +46,7 @@ function grain(seed: number) {
 }
 const crumbs = grain(1308);
 const leaves = grain(8214).slice(0,27);
-const cheeses: Record<string,[string,string]> = {cheddar:['#ffd05e','#efa52b'],gouda:['#f8db93','#cbab63'],emmental:['#fff0ad','#d7bd75']};
+const cheeses: Record<string,[string,string]> = {cheddar:['#ffd05e','#efa52b'],gouda:['#f8db93','#cbab63'],emmental:['#fff0ad','#d7bd75'],raclette:['#f3de9b','#c9a767'],beaufort:['#eedca8','#bea36a']};
 
 export function Food({id, half, expanded = false, halfSlice = false}: {id:string; half?: Target; expanded?: boolean; halfSlice?: boolean}) {
   const key = useId();
@@ -91,17 +98,17 @@ export function Food({id, half, expanded = false, halfSlice = false}: {id:string
       {dots ? [[36,35],[63,36],[50,49],[33,63],[67,61]].map(([x,y],i)=><g key={i}><ellipse cx={x} cy={y} rx={i===2?10:7} ry="6" fill={`url(#${g})`}/><ellipse cx={x-2} cy={y-2} rx="2.5" ry="1" fill="#fff0de" opacity=".41"/></g>)
         : <path d="M24 49Q39 26 67 34Q87 44 66 57Q52 66 38 59Q29 53 45 45Q61 38 64 46Q66 53 53 53" fill="none" stroke={`url(#${g})`} strokeWidth="11" strokeLinecap="round"/>}
     </>;
-  } else if (art === 'tomato' || art === 'pickles') {
+  } else if (art === 'tomato' || art === 'pickles' || art === 'jalapeno') {
     const red = art === 'tomato';
     drawing = <><ellipse cx="50" cy="50" rx="38" ry="34" fill={red?'#9b3d2c':'#586734'}/>
       <ellipse cx="50" cy="48" rx="35" ry="31" fill={red?'#dc6c52':'#aabc60'}/>
       <ellipse cx="50" cy="48" rx="26" ry="24" fill={red?'#ee9677':'#bdcb77'}/>
       {[0,60,120,180,240,300].map(a=><g key={a} transform={`rotate(${a} 50 48)`}><path d="M52 44Q66 26 69 38Q70 46 53 47Z" fill={red?'#b84d38':'#899950'}/><ellipse cx="62" cy="39" rx="2.1" ry="1.1" fill="#f3d9a1"/></g>)}</>;
-  } else if (art === 'lettuce' || art === 'onion' || art === 'friedOnion') {
+  } else if (art === 'lettuce' || art === 'onion' || art === 'friedOnion' || art==='mixCrudites' || art==='redOnionPickles') {
     drawing = <>{leaves.map(([x,y,r],i)=>{
       const px=16+x*.68, py=21+y*.55;
-      const palette = art==='lettuce' ? ['#6b8536','#a2b354','#bec677','#d2daa1'] : art==='friedOnion' ? ['#a7602b','#bf7a36','#e2a858'] : ['#d7cdb5','#ede4d2','#fff6e5'];
-      return <path key={i} d={art==='onion' ? 'M-10 4Q0 -7 11 2L8 4Q0 0 -8 6Z' : 'M-10 0L-5 -3L-2 -2L2 -6L8 -3L12 -5L8 1L4 2L0 6L-7 3Z'}
+      const palette = art==='lettuce'||art==='mixCrudites' ? ['#6b8536','#a2b354','#bec677','#d2daa1','#dba85a'] : art==='friedOnion' ? ['#a7602b','#bf7a36','#e2a858'] : art==='redOnionPickles' ? ['#9a3663','#c66a8b','#e2b0c5'] : ['#d7cdb5','#ede4d2','#fff6e5'];
+      return <path key={i} d={art==='onion'||art==='redOnionPickles' ? 'M-10 4Q0 -7 11 2L8 4Q0 0 -8 6Z' : 'M-10 0L-5 -3L-2 -2L2 -6L8 -3L12 -5L8 1L4 2L0 6L-7 3Z'}
         transform={`translate(${px} ${py}) rotate(${i*71}) scale(${.55+r/2})`} fill={palette[i%palette.length]} stroke={palette[0]} strokeWidth=".35"/>;
     })}</>;
   } else if (art === 'bacon') {

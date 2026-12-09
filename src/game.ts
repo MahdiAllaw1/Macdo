@@ -11,14 +11,10 @@ export const newBoard = (): Board => ({bread:null, placed:[], middleStacked:fals
 export const newHistory = (): History => ({attempts:[], reviewCycles:0, reviewQueue:[]});
 const name = (id: string | null) => id ? (items[id]?.name ?? id) : 'aucun';
 export const units: Record<Measure, string> = {piece:'pièce(s)', application:'dose(s)', grams:'g'};
-export function grade(recipe: Recipe, board: Board): Issue[] {
+function gradeExact(recipe: Recipe, board: Board): Issue[] {
   const errors: Issue[] = [];
   const issue = (level: Issue['level'], code: string, id: string, text: string) => errors.push({level, code, id, text});
   if (recipe.breadType !== board.bread) issue(1,'bread',recipe.breadType ?? 'bread',`Pain choisi : ${name(board.bread)}. Attendu : ${name(recipe.breadType)}.`);
-  if (recipe.breadType==='mac') {
-    if (!board.middleStacked) issue(1,'assembly','mac','Transfère le pain intermédiaire avec ses ingrédients sur le talon.');
-    if (!board.closed) issue(1,'closing','mac','Ferme le Big Mac en posant la couronne (haut) à la fin.');
-  }
   for (const id of new Set([...recipe.steps.map(s => s.ingredientId), ...board.placed.map(p => p.id)])) {
     const expected = recipe.steps.filter(s => s.ingredientId === id);
     const actual = board.placed.filter(p => p.id === id);
@@ -47,6 +43,22 @@ export function grade(recipe: Recipe, board: Board): Issue[] {
   // In particular, ketchup before moutarde must not be considered an error.
   // We grade identity, count and the specified bread section only.
   return errors;
+}
+/** Big Mac: haut et bas peuvent être inversés sans erreur, du moment que
+ * chaque face est une garniture complète : cornichons sur l'une, cheddar sur l'autre.
+ * L'intermédiaire est déjà posé sur le haut dès le choix du pain.
+ * Ni empilage ni fermeture supplémentaires ne sont demandés au joueur.
+ */
+export function grade(recipe: Recipe, board: Board): Issue[] {
+  const normal = gradeExact(recipe,board);
+  if (recipe.id !== 'bigmac') return normal;
+  const reversed: Recipe = {...recipe,steps:recipe.steps.map(step=>({
+    ...step,target:step.target==='top'?'bottom':step.target==='bottom'?'top':step.target,
+  }))};
+  const inverse = gradeExact(reversed,board);
+  // More weight for wrong ingredients/placement than quantities.
+  const score = (issues:Issue[]) => issues.reduce((acc,i)=>acc+(i.level===1?10:1),0);
+  return score(inverse)<score(normal)?inverse:normal;
 }
 export function latest(history: History) {
   return new Map(history.attempts.map(attempt => [attempt.recipe, attempt]));
