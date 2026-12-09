@@ -33,10 +33,12 @@ test('a missing ingredient is a component error only',()=>{
   b.placed=b.placed.filter(p=>p.id!=='cheddar');
   assert.deepEqual(grade(r,b).map(i=>[i.level,i.code,i.id]),[[1,'missing','cheddar']]);
 });
-test('same ingredient on the wrong bread section is a placement error',()=>{
-  const r=recipe('bigmac'),b=baseline(r);
-  b.placed.find(p=>p.id==='pickles').target='bottom';
-  assert.ok(grade(r,b).some(i=>i.code==='placement'));
+test('any ingredient on any bread half is accepted when type and total dose are correct',()=>{
+  for(const r of recipes){
+    const b=baseline(r);
+    b.placed=b.placed.map((p,i)=>({...p,target:r.breadType==='mac'?i%2?'top':'bottom':'top'})).reverse();
+    assert.deepEqual(grade(r,b),[],r.name);
+  }
 });
 test('ketchup before moutarde is NOT an error in the cheeseburger',()=>{
   const r=recipe('ches'),b=baseline(r);
@@ -49,9 +51,13 @@ test('same verified quantities in another sequence are not marked wrong',()=>{
   [b.placed[c],b.placed[c+1]]=[b.placed[c+1],b.placed[c]];
   assert.deepEqual(grade(r,b),[]);
 });
-test('same sauce quantity is independent on each Big Mac section',()=>{
+test('Big Mac sauce x2 can be placed entirely on one half without penalty',()=>{
   const r=recipe('bigmac'),b=baseline(r);
-  b.placed.find(p=>p.id==='macSauce'&&p.target==='top').quantity=2;
+  const a=b.placed.find(p=>p.id==='macSauce'&&p.target==='top');
+  a.quantity=2;
+  b.placed=b.placed.filter(p=>p.id!=='macSauce'||p===a);
+  assert.deepEqual(grade(r,b),[]);
+  a.quantity=1;
   assert.deepEqual(grade(r,b).map(i=>[i.level,i.id]),[[2,'macSauce']]);
 });
 test('component and quantity errors can appear together',()=>{
@@ -195,4 +201,35 @@ test('campaign board products and large New York wrap are included',()=>{
 });
 test('both double cheese products still have two pickles',()=>{
   for(const id of ['doubleches','doublebacon']) assert.equal(recipe(id).steps.find(s=>s.ingredientId==='pickles').quantity,2);
+});
+
+test('Big Mac requires ZERO onions and scores only ingredients and total verified doses',()=>{
+  const r=recipe('bigmac');
+  assert.equal(r.steps.some(s=>s.ingredientId==='onion'||s.ingredientId==='friedOnion'),false);
+  assert.equal(total(r,'macSauce'),2);
+  assert.equal(total(r,'pickles'),2);
+  assert.equal(total(r,'cheddar'),1);
+  assert.equal(total(r,'beef10'),2);
+  let b=baseline(r);
+  assert.deepEqual(grade(r,b),[]);
+  b.placed.push({id:'onion',quantity:1,target:'top',measure:'grams'});
+  assert.deepEqual(grade(r,b).map(i=>[i.level,i.code,i.id]),[[1,'extra','onion']]);
+});
+test('the same correct ingredients are valid in ANY position, ANY order, for all products',()=>{
+  for(const r of recipes){
+    const b=baseline(r);
+    b.placed=b.placed.reverse().map((p,i)=>({...p,target:i%2?'bottom':'top'}));
+    assert.deepEqual(grade(r,b),[],r.name);
+  }
+});
+test('extra and missing ingredients are level 1; incorrect verified total quantity level 2',()=>{
+  const r=recipe('doubleches'),b=baseline(r);
+  b.placed.find(p=>p.id==='pickles').quantity=1;
+  b.placed.push({id:'onion',target:'top',quantity:1,measure:'grams'});
+  b.placed=b.placed.filter(p=>p.id!=='mustard');
+  const all=grade(r,b);
+  assert.ok(all.some(i=>i.level===2&&i.id==='pickles'));
+  assert.ok(all.some(i=>i.level===1&&i.code==='extra'&&i.id==='onion'));
+  assert.ok(all.some(i=>i.level===1&&i.code==='missing'&&i.id==='mustard'));
+  assert.ok(all.every(i=>i.code!=='placement'&&i.code!=='sequence'));
 });

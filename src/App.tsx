@@ -9,6 +9,7 @@ import { LibraryPanel, StatsPanel } from './Panels';
 const modes: Record<Mode, string> = {guided:'Guidé', memory:'Mémoire', rush:'Rush', review:'À retravailler'};
 const progressKey = 'shift.atelier.v1';
 const changedRecipesV4 = new Set(['bigmac']);
+const changedRecipesV5 = new Set(['bigmac']);
 // Built-in recipes changed across versions. Personal edits are backed up.
 // These built-in recipes changed in V3. Personal edits to these exact recipes
 // are backed up before the corrected catalogue takes precedence.
@@ -18,7 +19,7 @@ const changedRecipesV3 = new Set([
   '280','fishny','fishny2',
 ]);
 type Station = {version:number; history:History; edited:Record<string,Recipe>; order:string[]; arabic:boolean};
-const fresh = (): Station => ({version:4,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
+const fresh = (): Station => ({version:5,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
 function restore(): Station {
   try {
     const saved = localStorage.getItem(progressKey);
@@ -30,12 +31,18 @@ function restore(): Station {
       try { localStorage.setItem('shift.atelier.v2.backup',saved); } catch { /* storage may be full */ }
     }
     const attempts = (old.history?.attempts ?? [])
-      .filter(attempt => (old.version >= 2 || attempt.recipe !== 'bigmac') && (old.version >= 4 || attempt.recipe !== 'bigmac'))
+      .filter(attempt => {
+        if (old.version < 5 && attempt.recipe === 'bigmac') return false;
+        if (old.version < 5 && (attempt.issues ?? []).some(issue =>
+          issue.code === 'placement' || (issue.code === 'quantity' && / · (Talon|Couronne|Pain intermédiaire)/.test(issue.text))
+        )) return false;
+        return true;
+      })
       .map(attempt => ({...attempt,
         // Do not force earlier successful products back into the queue; the
         // employee explicitly wants repetitions only for failed products.
         // Remove obsolete checks against retired catalogue components.
-        issues: (attempt.issues ?? []).filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging' &&
+        issues: (attempt.issues ?? []).filter(issue => issue.code !== 'sequence' && issue.code !== 'packaging' && issue.code !== 'placement' &&
           !(old.version < 3 && ['rawOnion','choppedOnion','whiteCheddar','halfCheddar','fishSauce','280sauce','tartar'].includes(issue.id))),
       }));
     // Edited recipes for changed products are saved in the versioned backup.
@@ -46,14 +53,20 @@ function restore(): Station {
     const edited = old.version < 4
       ? Object.fromEntries(Object.entries(editedV3).filter(([id]) => !changedRecipesV4.has(id))) as Record<string,Recipe>
       : editedV3;
-    const correctedHistory = {...old.history, attempts, reviewQueue: old.version < 3 ? [] : (old.history.reviewQueue || [])};
+    const editedV5 = old.version < 5
+      ? Object.fromEntries(Object.entries(edited).filter(([id]) => !changedRecipesV5.has(id))) as Record<string,Recipe>
+      : edited;
+    const correctedHistory = {...old.history, attempts, reviewQueue: old.version < 5 ? [] : (old.history.reviewQueue || [])};
     if (old.version < 4 && !localStorage.getItem('shift.atelier.v3.backup')) {
       try {localStorage.setItem('shift.atelier.v3.backup',saved);} catch { /* optional backup */ }
+    }
+    if (old.version < 5 && !localStorage.getItem('shift.atelier.v4.backup')) {
+      try {localStorage.setItem('shift.atelier.v4.backup',saved);} catch { /* optional backup */ }
     }
     const defaultIds = recipes.map(r=>r.id);
     // Add new wraps and campaigns after the existing progression.
     const order = [...new Set([...(old.order ?? []).filter(id=>defaultIds.includes(id)), ...defaultIds])];
-    return {...old, version:4, order, edited, history: nextReview(correctedHistory,order)};
+    return {...old, version:5, order, edited:editedV5, history: nextReview(correctedHistory,order)};
   } catch { return fresh(); }
 }
 type Receipt = {recipe:Recipe; issues:Issue[]; number:number};
@@ -155,7 +168,7 @@ export function App() {
     const item = items[id];
     if (item.tab==='Pain') {
       if (sharing) return;
-      if (board.bread===id) {setTab('Sauces'); setNotice(id==='mac' ? 'Le haut à gauche contient déjà l’intermédiaire ; le bas est à droite.' : 'Pain déjà choisi.'); return;}
+      if (board.bread===id) {setTab('Sauces'); setNotice(id==='mac' ? 'Le haut à gauche contient déjà l’intermédiaire ; le bas est à droite. Seuls les ingrédients et leurs doses comptent.' : 'Pain déjà choisi.'); return;}
       if (board.placed.length) {
         setNotice('Annule ou retire les couches avant de changer de pain.');
         return;
@@ -265,8 +278,8 @@ export function App() {
               <div className={`board ${board.bread==='mac'?'mac-two-buns':''} ${sharing?'sharing':''} ${wrapMode?'wrap-board':''}`}>
                 <div className={`zones zones-${targets.length}`}>{targets.map(zone)}</div>
               </div>
-              {board.bread==='mac' && <p className="mac-info">Haut + intermédiaire à gauche · Bas à droite. Inverser les garnitures entre les deux faces est accepté.</p>}
-              <div className="station-note" role="status">{notice || (wrapMode ? 'Sélectionne un ingrédient, puis touche la galette.' : sharing ? 'Sélectionne les pièces puis touche la barquette.' : board.bread ? 'Choisis l’ingrédient en bas, puis touche le pain. Ketchup et moutarde : ordre libre.' : 'Choisis un pain pour commencer.')}</div>
+              {board.bread==='mac' && <p className="mac-info">Haut + intermédiaire à gauche · Bas à droite. Aucun ordre ni côté imposé pour le score.</p>}
+              <div className="station-note" role="status">{notice || (wrapMode ? 'Sélectionne un ingrédient, puis touche la galette.' : sharing ? 'Sélectionne les pièces puis touche la barquette.' : board.bread ? 'Choisis un ingrédient, puis touche le pain. Seuls ingrédients et quantités sont notés.' : 'Choisis un pain pour commencer.')}</div>
             </div>
           </div>
           {mode==='rush' && <div className="rush"><span>File · {queue.length}</span><span>{queue.slice(1,3).map(r=>r.name).join(' · ')}</span><label><input type="checkbox" checked={timed} onChange={e=>{setTimed(e.target.checked);setStarted(e.target.checked?Date.now():null);setSeconds(90);}}/> {timed ? `${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}` : 'Chrono'}</label></div>}
@@ -275,7 +288,7 @@ export function App() {
         {receipt ? <section className="receipt" aria-live="polite">
           <h2>{receipt.issues.length ? 'À revoir plus tard' : recipe.needsVerification ? 'Montage réussi sur les points vérifiés' : 'Commande réussie'}</h2>
           {receipt.issues.length > 0 && <p className="review-explain">{mode==='review' ? 'Cette recette reviendra au prochain tour de révision.' : 'Cette recette sera ajoutée à « À retravailler ». Elle reviendra après les autres produits, pas tout de suite.'}</p>}
-          {([1,2] as const).map(level=>receipt.issues.some(i=>i.level===level) && <div className="error-group" key={level}><h3>Niveau {level} · {level===1?'Composants et placement':'Quantités'}</h3>
+          {([1,2] as const).map(level=>receipt.issues.some(i=>i.level===level) && <div className="error-group" key={level}><h3>Niveau {level} · {level===1?'Ingrédients manquants ou en trop':'Quantités'}</h3>
             <ul>{receipt.issues.filter(i=>i.level===level).map((issue,i)=><li key={i}>{issue.text}</li>)}</ul></div>)}
           {recipe.needsVerification && <p>{recipe.notes || 'Certaines valeurs restent à vérifier.'}</p>}
           <button className="primary" onClick={advance}>{mode==='review'?'Continuer la révision':first.length?'Commande suivante':'Passer aux révisions'}</button>
@@ -287,7 +300,12 @@ export function App() {
             <div className="ingredient-head"><h2>{sharing?'Comptage':wrapMode?'Montage du wrap':'Ingrédients'}</h2>{mode==='guided' && <button className="link" aria-expanded={hint} onClick={()=>setHint(!hint)}>{hint?'Fermer l’aide':'Voir l’aide'}</button>}</div>
             {hint && mode==='guided' && <div className="hints"><label><input type="checkbox" checked={showQuantities} onChange={e=>setShowQuantities(e.target.checked)}/> Afficher les quantités</label>
               <p>{recipe.breadType ? `${items[recipe.breadType].name}${recipe.breadType==='mac'?' · 3 pièces : talon, intermédiaire, couronne':''}` : 'Préparation sans pain'}</p>
-              <ol>{recipe.steps.map((s,i)=><li key={i}>{items[s.ingredientId].name} · {s.target ? (recipe.breadType==='mac'&&s.target==='top'?'Haut + intermédiaire':targetNames[s.target]) : 'Section à confirmer'}{showQuantities ? (s.quantity!==null && s.verificationStatus==='verified' ? ` · ${s.quantity} ${units[s.measurement]}`:' · Quantité à confirmer') : ''}</li>)}</ol>
+              <ol>{[...new Set(recipe.steps.map(s=>s.ingredientId))].map(id=>{
+                const parts=recipe.steps.filter(s=>s.ingredientId===id);
+                const verified=parts.every(s=>s.quantity!==null&&s.verificationStatus==='verified');
+                const total=parts.reduce((sum,s)=>sum+(s.quantity??0),0);
+                return <li key={id}>{items[id].name}{showQuantities ? (verified ? ` · ${total} ${units[parts[0].measurement]}`:' · Quantité à confirmer') : ''}</li>;
+              })}</ol>
             </div>}
             <nav className="ingredient-tabs" aria-label="Familles d’ingrédients">
               {(sharing ? tabs.filter(x=>x==='Protéines') : tabs).map(value=><button key={value} aria-pressed={value===(sharing&&tab==='Pain'?'Protéines':tab)} onClick={()=>setTab(value)}>{value}</button>)}

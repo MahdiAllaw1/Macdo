@@ -87,10 +87,10 @@ const fishNy = (fishCount: 1 | 2): Row[] => [
 export const recipes: Recipe[] = [
   make('bigmac','Big Mac',b10,'mac','boxMac',[
     // Haut gauche = pain intermédiaire posé sur la couronne dès le départ.
-    ['macSauce',1,'top'],['onion',null,'top','grams'],['lettuce',null,'top','grams'],['pickles',2,'top'],['beef10',1,'top'],
+    ['macSauce',1,'top'],['lettuce',null,'top','grams'],['pickles',2,'top'],['beef10',1,'top'],
     // Bas droite = talon avec cheddar au lieu des cornichons.
-    ['macSauce',1,'bottom'],['onion',null,'bottom','grams'],['lettuce',null,'bottom','grams'],['cheddar',1,'bottom'],['beef10',1,'bottom'],
-  ],'Deux faces seulement : haut = couronne + intermédiaire déjà ensemble, bas = talon. Inversion complète des deux garnitures acceptée. Grammages à confirmer.'),
+    ['macSauce',1,'bottom'],['lettuce',null,'bottom','grams'],['cheddar',1,'bottom'],['beef10',1,'bottom'],
+  ],'Correction utilisateur : pas d’oignons dans le Big Mac. Haut = couronne + intermédiaire, bas = talon. Le jeu valide seulement les ingrédients et leurs doses totales, sans contrôler leur emplacement ni leur ordre. Grammage de salade à confirmer.'),
   make('ches','Cheeseburger',b10,'reg','paperReg',[...regBase,['cheddar',1],['beef10',1]],'Confirmer les doses et les quantités d’oignons habituels, si présents.'),
   make('mcchicken','McChicken',chicken,'royal',null,[['chickenSauce',2],salad,['mcChicken',1]],'Confirmer le grammage de salade.'),
   make('hamb','Hamburger',b10,'reg','paperReg',[...regBase,['beef10',1]],'Confirmer les doses et les quantités d’oignons habituels, si présents.'),

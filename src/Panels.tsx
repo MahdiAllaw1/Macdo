@@ -22,7 +22,7 @@ export function StatsPanel({all,history,close}: {all:Recipe[];history:History;cl
   const pendingIds=pending(history);
   const listTop=(level:1|2)=>{
     const tally:Record<string,number>={};
-    for(const i of mistakes.filter(i=>i.level===level&&items[i.id]&&(level===2||['missing','extra','placement'].includes(i.code)))) tally[i.id]=(tally[i.id]??0)+1;
+    for(const i of mistakes.filter(i=>i.level===level&&items[i.id]&&(level===2||['missing','extra'].includes(i.code)))) tally[i.id]=(tally[i.id]??0)+1;
     return Object.entries(tally).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,count])=><li key={id}>{items[id].name} · {count}</li>);
   };
   return <Sheet title="Progression" close={close}><div className="sheet-body">
@@ -34,7 +34,7 @@ export function StatsPanel({all,history,close}: {all:Recipe[];history:History;cl
       'À retravailler':pendingIds.length,'Tours de révision':history.reviewCycles,
     }).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <h3>Familles</h3><ul>{[...new Set(all.map(r=>r.category))].map(c=><li key={c}>{c} · {mastered.filter(r=>r.category===c).length}/{all.filter(r=>r.category===c).length} maîtrisées</li>)}</ul>
-    <h3>Erreurs d’ingrédient ou de placement</h3><ul>{listTop(1).length?listTop(1):<li>Aucune.</li>}</ul>
+    <h3>Erreurs d’ingrédient</h3><ul>{listTop(1).length?listTop(1):<li>Aucune.</li>}</ul>
     <h3>Erreurs de quantité</h3><ul>{listTop(2).length?listTop(2):<li>Aucune.</li>}</ul>
     <h3>À retravailler</h3>{pendingIds.length ? <ul>{pendingIds.map(id=><li key={id}>{all.find(r=>r.id===id)?.name ?? id} · {[...new Set(results.get(id)?.issues.map(i=>i.level))].sort().map(l=>`Niveau ${l}`).join(', ')}</li>)}</ul>:<p>Aucune commande en attente.</p>}
   </div></Sheet>;
@@ -60,7 +60,7 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
     if(value.steps.some(s=>s.quantity!==null&&(!Number.isFinite(s.quantity)||s.quantity<=0||s.quantity>(s.measurement==='grams'?100:30)||(!Number.isInteger(s.quantity) && !(s.ingredientId==='cheddar' && s.measurement==='piece' && s.quantity===0.5) && s.measurement!=='grams')))) {
       setMessage('Entre 1–30 pièces/doses, ½ tranche pour le cheddar, ou jusqu’à 100 g.');return;
     }
-    const steps=value.steps.map((s,i)=>({...s,sequence:i+1,verificationStatus:s.quantity===null||s.target===null?'needs_verification' as const:s.verificationStatus}));
+    const steps=value.steps.map((s,i)=>({...s,sequence:i+1,verificationStatus:s.quantity===null?'needs_verification' as const:s.verificationStatus}));
     save({...value,steps,needsVerification:Boolean(value.notes.trim()||steps.some(s=>s.verificationStatus==='needs_verification'))});
     setDraft(null);setMessage('Recette enregistrée sur cet appareil.');
   }
@@ -80,18 +80,18 @@ export function LibraryPanel({all,arabic,close,toggleArabic,move,save,play}:Libr
           <option value="">Aucun</option>{ingredients.filter(i=>i.tab==='Pain').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
       </div>
       <label>Points à confirmer<textarea value={draft.notes} onChange={e=>setDraft({...draft,notes:e.target.value})}/></label>
-      {draft.steps.map((s,i)=><fieldset key={i}><legend>Étape {i+1}</legend>
+      {draft.steps.map((s,i)=><fieldset key={i}><legend>Ingrédient {i+1}</legend>
         <div className="edit-grid">
           <label>Ingrédient<select value={s.ingredientId} onChange={e=>step(i,{ingredientId:e.target.value})}>
             {ingredients.filter(i=>i.tab!=='Pain'&&i.tab!=='Emballage').map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
-          <label>Section<select value={s.target??''} onChange={e=>step(i,{target:(e.target.value||null) as Target|null})}>
+          <label>Section (visuel uniquement, non notée)<select value={s.target??''} onChange={e=>step(i,{target:(e.target.value||null) as Target|null})}>
             <option value="">À confirmer</option>{Object.entries(targetNames).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
           <label>Quantité<input type="number" step={s.measurement==='grams'?'.01':s.ingredientId==='cheddar'&&s.measurement==='piece'?'.5':'1'} min={s.measurement==='grams'?'0.01':s.ingredientId==='cheddar'&&s.measurement==='piece'?'.5':'1'} value={s.quantity??''} placeholder="À confirmer" onChange={e=>step(i,{quantity:e.target.value===''?null:Number(e.target.value)})}/></label>
           <label>Unité<select value={s.measurement} onChange={e=>step(i,{measurement:e.target.value as Measure})}>
             {Object.entries(units).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select></label>
         </div>
-        <label className="setting"><input type="checkbox" checked={s.verificationStatus==='verified'&&s.quantity!==null&&s.target!==null}
-          disabled={s.quantity===null||s.target===null} onChange={e=>step(i,{verificationStatus:e.target.checked?'verified':'needs_verification'})}/> Valeurs vérifiées</label>
+        <label className="setting"><input type="checkbox" checked={s.verificationStatus==='verified'&&s.quantity!==null}
+          disabled={s.quantity===null} onChange={e=>step(i,{verificationStatus:e.target.checked?'verified':'needs_verification'})}/> Quantité vérifiée</label>
         <div className="mini-actions">
           <button type="button" disabled={i===0} onClick={()=>moveStep(i,-1)}>Remonter</button>
           <button type="button" disabled={i===draft.steps.length-1} onClick={()=>moveStep(i,1)}>Descendre</button>
