@@ -1,44 +1,47 @@
-# SHIFT! Atelier Assemblage V5
+# SHIFT! Atelier Assemblage V6
 
-Simulateur personnel mobile, basé sur deux panneaux photographiés au poste et sur des descriptions du catalogue McDonald's France. **Non officiel.** Les photos internes ne sont pas incluses dans ce dépôt public.
+Simulateur mobile de montage de burgers, créé pour l’entraînement personnel. **Non officiel.** Les photographies originales des panneaux internes ne font **pas** partie de ce dépôt public.
 
-## Correctifs V5 (sur la base V4)
+## Mise à jour V6 : audit des panneaux photographiés
 
-- **Big Mac** : deux faces uniquement, « Haut + intermédiaire » à gauche et « Talon » à droite. L'intermédiaire se trouve déjà avec la couronne dès le choix du Pain Mac. Sur chaque face : Sauce Big Mac, salade et steak. **Aucun oignon** dans la recette Big Mac validée par l'équipier. Une face comporte deux cornichons, l'autre une tranche de cheddar. Aucun ordre de pose ni côté gauche/droite n'est noté : seuls les ingrédients présents et leurs quantités totales comptent. Plus de bouton manuel « empiler/fermer ».
-- **Double Cheeseburger et Double Cheese Bacon** : deux cornichons, comme confirmé par l'équipier.
-- **Wraps** : galettes distinctes petite et grande ; P’tit Wrap Ranch, P’tit Wrap New York, McWrap New York & Poulet Bacon, leurs alternatives veggie. Montage directement sur la galette à l'aide du doigt.
-- **Campagnes photographiées** : Chicken Raclette, Beef Beaufort, Duo Fromager, Nagi Bao Bœuf/Poulet/Poisson et McExtreme Ultra Cheddar Jalapeño 1V/2V. Ces produits peuvent avoir disparu de la carte locale entre-temps.
-- **Autres entraînements** : Croque McDo, boîte de 20 nuggets et variante 9 veggie nuggets (format local à confirmer).
-- **Reset** dans l'en-tête : après confirmation, efface progression, résultats, modifications locales des recettes, ordre, réglages et reprend à la première commande. Ne supprime pas le cache du navigateur.
-- Toujours **tap ingredient → tap destination**. Pas de drag-and-drop, ni de contrôle de l'emballage.
+Base : ZIP V5 + 8 nouvelles photographies prises dans le restaurant (IMG_6862 à IMG_6869). Le dossier `AUDIT_RECETTES_V6.md` affiche la liste complète des 48 recettes et leurs ingrédients/doses configurés. `RECETTES_A_CONFIRMER.md` relève les ambiguïtés qu’aucune photo ne permet de résoudre avec certitude.
 
-**Correction V5 :** Le programme ne vérifie **jamais** l’ordre des couches ou leur côté de pose. Il contrôle seulement les ingrédients, leur présence et les quantités vérifiées, additionnées sur tout le sandwich. Les doses non confirmées sont contrôlées seulement pour leur présence.
+**Nouveaux produits** : McFish Mayo, P’tit Chicken, Big Mac Bacon, Big Arch, Beef Santa 1V/2V, Chicken Santa 1P/2P.
 
-**Important :** Les quantités ou noms de sauces non clairement confirmés sont marqués « à confirmer ». Tu peux corriger chaque recette dans « Recettes et réglages ». Voir `RECETTES_A_CONFIRMER.md`.
+**Rectifications importantes** :
+- Grand McWrap New York & Poulet Bacon : poulet pané x2, bacon x2, cheddar x1, tomates x2, Batavia, sauce CBO x2 selon le panneau ; le petit wrap a **un** poulet, **un demi-cheddar**, salade Mac, oignons frits, et sauce Ranch ou variation New York.
+- Grand McWrap Veggie : quatre pièces veggie ; petits wraps veggie : deux pièces veggie.
+- McFish existe en versions Mayo et Ketchup ; P’tit Chicken = poulet spécifique, Sauce McChicken x1, Salade Mac, pain Reg.
+- Sauces « Maple » et « Big Arch » ajoutées ; Big Arch = steaks 4:1 x2, trois tranches de fromage clair, trois cornichons, salade, oignons, oignons frits et sauce Big Arch x2. La correspondance du fromage « cheddar blanc » avec l’Emmental utilisé par le simulateur reste à vérifier.
+- Sauce McChicken et Moutarde x2 dans Fish New York ; ketchup x1 pour le 280 ; jalapeños x5 et quantités de cheddar distinguées entre Ultra Cheddar 1V et 2V.
+- Les recettes Nagi Bao non visibles sur ces panneaux ont été retirées de la rotation, et leurs ingrédients orphelins retirés des menus pour ne pas enseigner une recette sans preuve locale.
+- Les données du V5 sont sauvegardées dans `localStorage` avant migration. Seules les commandes ayant changé sont reproposées ; les autres réussites sont conservées.
 
-## Installer et vérifier sur ton ordinateur
+**Règle essentielle demandée par l’équipier** : seul le choix du pain, les ingrédients et les quantités vérifiées comptent. La face de pose, l’ordre des ingrédients et l’emballage ne sont jamais notés. Si une dose est incertaine, le jeu exige l’ingrédient mais pas sa quantité exacte. Le Big Mac ne demande pas l’ajout séparé d’oignons, conformément à la consigne de l’utilisateur.
 
-Dans le dossier existant `C:\Users\user\Documents\shift-atelier-assemblage`, remplace les fichiers du projet par ceux du ZIP. **Ne supprime pas le répertoire caché `.git`**, qui relie le projet à GitHub.
+## Tester et publier sur GitHub Pages
+
+Copie les fichiers du ZIP dans `C:\Users\user\Documents\shift-atelier-assemblage` sans toucher à `.git`, puis :
 
 ```bash
 npm ci
 npm test
 npm run build
 git add .
-git commit -m "V5 : vérification ingrédients et quantités uniquement"
+git commit -m "V6: audit photographed recipes and add missing products"
 git push origin main
 ```
 
-Vérifie le déploiement sur [GitHub Actions](https://github.com/MahdiAllaw1/Macdo/actions), puis ouvre la même adresse dans Firefox iPhone : https://mahdiallaw1.github.io/Macdo/
+GitHub Actions : https://github.com/MahdiAllaw1/Macdo/actions
 
-Le Vite `base` est `/Macdo/` pour le build (GitHub Pages), `/` en développement. Les mises à jour du Service Worker peuvent nécessiter une nouvelle ouverture de l'onglet. Si des modifications de recettes sont sauvegardées localement, elles prévalent, hormis le Big Mac dont la recette a changé en V5 ; les anciennes modifications sont sauvegardées en copie locale avant migration. Les résultats passés qui utilisaient les anciens contrôles de placement sont remis dans le parcours pour ne pas conserver de fausses erreurs.
+Jeu (après déploiement) : https://mahdiallaw1.github.io/Macdo/
 
-## Sources utiles
+La configuration Vite utilise `base: '/Macdo/'` pour le build et `base: '/'` en développement. La mise à jour du Service Worker peut demander de fermer/réouvrir l’onglet Firefox iPhone.
 
-- Photos originales des tableaux de recettes, communiquées par l'utilisateur (non incluses dans le dépôt).
-- [Catalogue France](https://www.mcdonalds.fr/nos-produits)
-- [P'tit Wrap Ranch](https://www.mcdonalds.fr/nos-produits/petite-faim/le-ptit-ranch)
-- [McWrap New York & Poulet Bacon](https://www.mcdonalds.fr/nos-produits/nos-burgers/mcwrap-poulet-bacon-et-new-york)
-- [Croquez la France, campagne octobre 2026](https://m.restaurants.mcdonalds.fr/espace-presse/communiques-de-presse/mcdonalds-france-lance-croquez-la-france-et-met-a-l-honneur-les-recettes-inspirees-de-nos-regions)
+## Sources et limites
 
-Le catalogue ne confirme pas à lui seul la présence d'un produit au McDonald's Grand'Place. Les statistiques de vente restent non disponibles. Cette V5 n'a pas été testée sur un iPhone physique dans cet environnement.
+- 8 photos fournies par l’équipier, datées par l’utilisateur (hors du dépôt public).
+- Panneaux habituels Bœuf 10:1, Bœuf 4:1, Bœuf 3:1, Poulet, Poisson/Egg, Wraps/Veggie, et affiches Campagnes et Promo.
+- Communiqué officiel McDonald’s France sur le Big Arch : https://www.mcdonalds.fr/espace-presse/communiques-de-presse/mcdonalds-france-devoile-son-big-arch (deux steaks, trois tranches de cheddar blanc).
+
+Ces images ne permettent pas de vérifier toutes les quantités, ni l’intégralité des produits actuellement servis dans le restaurant. Les recettes non confirmées sont indiquées comme telles : elles restent éditables depuis « Recettes et réglages ». Les statistiques de vente ne sont pas connues. Les tests de logique sont effectués localement ; le build final doit être confirmé dans GitHub Actions et le fonctionnement tactile sur Firefox iPhone vérifié par l’utilisateur.

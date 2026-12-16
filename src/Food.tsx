@@ -31,6 +31,7 @@ const sauceColors: Record<string,[string,string]> = {
   extreme:['#e9a458','#ad6839'],
   beaufortSauce:['#eee0ab','#baad6c'],soySauce:['#905c35','#533d2a'],
   cheddarSauce:['#ffce54','#da912a'],wrapSauce:['#f7e5cd','#c9aa8d'],
+  mayo:['#f5f0d7','#d6c6a9'],mapleSauce:['#e4be8b','#b78042'],archSauce:['#e8c077','#c39854'],
   butter:['#fff0aa','#cbb46c'],
 };
 function grain(seed: number) {

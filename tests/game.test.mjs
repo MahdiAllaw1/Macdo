@@ -191,10 +191,10 @@ test('all wrap types are one galette area, not left/right burger halves',()=>{
 test('small Ranch wrap contains the user-confirmed ingredients',()=>{
   const r=recipe('ptitwrapranch');
   assert.equal(r.breadType,'wrapSmall');
-  assert.deepEqual(new Set(r.steps.map(s=>s.ingredientId)),new Set(['ranch','friedOnion','lettuce','cheddar','dealPatty']));
+  assert.deepEqual(new Set(r.steps.map(s=>s.ingredientId)),new Set(['ranch','friedOnion','lettuce','cheddar','ptitChicken']));
 });
 test('campaign board products and large New York wrap are included',()=>{
-  for(const id of ['chickenraclette','beefbeaufort','duofromager','nagibaopoulet','nagibaopoisson','nagibaoboeuf','ultracheddar1','ultracheddar2','mcwrapnybacon']){
+  for(const id of ['chickenraclette','beefbeaufort','duofromager','beefsanta1','beefsanta2','chickensanta1','chickensanta2','ultracheddar1','ultracheddar2','mcwrapnybacon','bigarch','bigmacbacon','ptitchicken','mcfishmayo']){
     assert.ok(recipe(id),id);
   }
   assert.equal(recipe('mcwrapnybacon').breadType,'wrapLarge');
@@ -232,4 +232,82 @@ test('extra and missing ingredients are level 1; incorrect verified total quanti
   assert.ok(all.some(i=>i.level===1&&i.code==='extra'&&i.id==='onion'));
   assert.ok(all.some(i=>i.level===1&&i.code==='missing'&&i.id==='mustard'));
   assert.ok(all.every(i=>i.code!=='placement'&&i.code!=='sequence'));
+});
+
+// V6 : compare deliberately against photographed panels, not invented menu data.
+test('all 8 source photos additions are present, including previously absent boards',()=>{
+  const added=['mcfishmayo','ptitchicken','bigmacbacon','bigarch',
+    'beefsanta1','beefsanta2','chickensanta1','chickensanta2'];
+  for(const id of added) assert.ok(recipe(id),`Missing photographed product ${id}`);
+  assert.ok(recipes.length>=48);
+});
+test('McFish Mayo and Ketchup are distinct, same fish protein',()=>{
+  assert.equal(total(recipe('mcfish'),'ketchup'),1);
+  assert.equal(total(recipe('mcfishmayo'),'mayo'),1);
+  assert.equal(total(recipe('mcfish'),'fish'),1);
+  assert.equal(total(recipe('mcfishmayo'),'fish'),1);
+});
+test('P’tit Chicken uses sauce McChicken, salad and its own chicken piece',()=>{
+ const r=recipe('ptitchicken');
+ assert.equal(r.breadType,'reg');
+ assert.equal(total(r,'chickenSauce'),1);
+ assert.equal(total(r,'ptitChicken'),1);
+ assert.ok(r.steps.some(x=>x.ingredientId==='lettuce'));
+});
+test('large McWrap differs from P’tit Wrap, preserving distinct protein counts',()=>{
+ const large=recipe('mcwrapnybacon'),small=recipe('ptitwrapny');
+ assert.equal(total(large,'wrapChicken'),2);
+ assert.equal(total(large,'bacon'),2);
+ assert.equal(total(large,'tomato'),2);
+ assert.equal(total(large,'cheddar'),1);
+ assert.equal(total(large,'cboSauce'),2);
+ assert.equal(total(small,'ptitChicken'),1);
+ assert.equal(total(small,'cheddar'),0.5);
+ assert.equal(total(small,'cboSauce'),1);
+ assert.ok(large.steps.some(x=>x.ingredientId==='batavia'));
+});
+test('veggie wraps pictured x2 P’tit, x4 McWrap',()=>{
+ assert.equal(total(recipe('ptitwrapranchveggie'),'veggieNugget'),2);
+ assert.equal(total(recipe('ptitwrapnyveggie'),'veggieNugget'),2);
+ assert.equal(total(recipe('mcwrapveggie'),'veggieNugget'),4);
+ assert.equal(total(recipe('mcwrapveggie'),'cboSauce'),2);
+});
+test('the Santa variants are the same recipe except protein count',()=>{
+ for(const prefix of ['beefsanta','chickensanta']){
+   const one=recipe(prefix+'1'),two=recipe(prefix+'2');
+   const protein=prefix==='beefsanta'?'beef4':'cboPatty';
+   assert.deepEqual(nonProteinSignature(one,protein),nonProteinSignature(two,protein));
+   assert.equal(total(one,protein),1);assert.equal(total(two,protein),2);
+   assert.equal(total(one,'mapleSauce'),2);
+ }
+});
+test('Big Arch is two 4:1 patties, three pale cheese and three pickles',()=>{
+ const r=recipe('bigarch');
+ assert.equal(total(r,'beef4'),2);
+ assert.equal(total(r,'emmental'),3);
+ assert.equal(total(r,'pickles'),3);
+ assert.equal(total(r,'archSauce'),2);
+});
+test('Big Mac Bacon adds bacon without adding separate onions to the Big Mac',()=>{
+ const basic=recipe('bigmac'),bacon=recipe('bigmacbacon');
+ assert.equal(total(bacon,'bacon'),2);
+ assert.equal(total(bacon,'beef10'),2);
+ assert.equal(total(bacon,'macSauce'),2);
+ assert.equal(total(bacon,'pickles'),total(basic,'pickles'));
+ assert.equal(total(bacon,'onion'),0);
+});
+test('Ultra Cheddar 2V adds beef and cheddar; both require 5 jalapeños',()=>{
+ assert.equal(total(recipe('ultracheddar1'),'jalapeno'),5);
+ assert.equal(total(recipe('ultracheddar2'),'jalapeno'),5);
+ assert.equal(total(recipe('ultracheddar1'),'cheddar'),2);
+ assert.equal(total(recipe('ultracheddar2'),'cheddar'),3);
+ assert.equal(total(recipe('ultracheddar2'),'beef3'),2);
+});
+test('New York fish sauce remains McChicken as confirmed by employee',()=>{
+ assert.equal(total(recipe('fishny'),'chickenSauce'),2);
+ assert.equal(total(recipe('fishny2'),'chickenSauce'),2);
+ assert.equal(total(recipe('fishny'),'mustard'),2);
+});
+test('speculative Nagi Bao recipes without photographic support are excluded',()=>{
+ assert.equal(recipes.some(x=>x.id.startsWith('nagibao')),false);
 });

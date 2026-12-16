@@ -10,6 +10,13 @@ const modes: Record<Mode, string> = {guided:'Guidé', memory:'Mémoire', rush:'R
 const progressKey = 'shift.atelier.v1';
 const changedRecipesV4 = new Set(['bigmac']);
 const changedRecipesV5 = new Set(['bigmac']);
+const changedRecipesV6 = new Set([
+  'mcfish','mcfishmayo','fishny','fishny2','280','dealchicken',
+  'ptitwrapranch','ptitwrapny','ptitwrapranchveggie','ptitwrapnyveggie',
+  'mcwrapnybacon','mcwrapveggie','ultracheddar1','ultracheddar2',
+  'bigarch','bigmacbacon','beefsanta1','beefsanta2',
+  'chickensanta1','chickensanta2','ptitchicken',
+]);
 // Built-in recipes changed across versions. Personal edits are backed up.
 // These built-in recipes changed in V3. Personal edits to these exact recipes
 // are backed up before the corrected catalogue takes precedence.
@@ -19,7 +26,7 @@ const changedRecipesV3 = new Set([
   '280','fishny','fishny2',
 ]);
 type Station = {version:number; history:History; edited:Record<string,Recipe>; order:string[]; arabic:boolean};
-const fresh = (): Station => ({version:5,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
+const fresh = (): Station => ({version:6,history:newHistory(),edited:{},order:recipes.map(r=>r.id),arabic:false});
 function restore(): Station {
   try {
     const saved = localStorage.getItem(progressKey);
@@ -56,7 +63,19 @@ function restore(): Station {
     const editedV5 = old.version < 5
       ? Object.fromEntries(Object.entries(edited).filter(([id]) => !changedRecipesV5.has(id))) as Record<string,Recipe>
       : edited;
-    const correctedHistory = {...old.history, attempts, reviewQueue: old.version < 5 ? [] : (old.history.reviewQueue || [])};
+    // With a corrected recipe, an old 'success' must not count as mastery of the
+    // new recipe. Keep the complete previous session in a backup before
+    // invalidating only affected attempts (the rest of the user's work stays).
+    if (old.version < 6 && !localStorage.getItem('shift.atelier.v5.backup')) {
+      try {localStorage.setItem('shift.atelier.v5.backup',saved);} catch { /* optional backup */ }
+    }
+    const editedV6 = old.version < 6
+      ? Object.fromEntries(Object.entries(editedV5).filter(([id]) => !changedRecipesV6.has(id))) as Record<string,Recipe>
+      : editedV5;
+    const attemptsV6 = old.version < 6
+      ? attempts.filter(attempt => !changedRecipesV6.has(attempt.recipe))
+      : attempts;
+    const correctedHistory = {...old.history, attempts:attemptsV6, reviewQueue: old.version < 6 ? [] : (old.history.reviewQueue || [])};
     if (old.version < 4 && !localStorage.getItem('shift.atelier.v3.backup')) {
       try {localStorage.setItem('shift.atelier.v3.backup',saved);} catch { /* optional backup */ }
     }
@@ -66,7 +85,7 @@ function restore(): Station {
     const defaultIds = recipes.map(r=>r.id);
     // Add new wraps and campaigns after the existing progression.
     const order = [...new Set([...(old.order ?? []).filter(id=>defaultIds.includes(id)), ...defaultIds])];
-    return {...old, version:5, order, edited:editedV5, history: nextReview(correctedHistory,order)};
+    return {...old, version:6, order, edited:editedV6, history: nextReview(correctedHistory,order)};
   } catch { return fresh(); }
 }
 type Receipt = {recipe:Recipe; issues:Issue[]; number:number};
@@ -109,7 +128,7 @@ export function App() {
   const completion = Math.round((all.length-first.length) / Math.max(1, all.length) * 100);
   const chose = selected ? items[selected] : null;
   const proteinGroups=sharing ? ['Poulet','Veggie'] : recipe?.category==='Campagnes' ? ['Bœuf','Poulet','Poisson','Veggie','Campagnes'] : ['Bœuf','Poulet','Poisson','Veggie'];
-  const seasonalIds = new Set(['beaufortSauce','soySauce','cheddarSauce','raclette','beaufort','redOnionPickles','mixCrudites','jalapeno','potatoPancake','baoChicken']);
+  const seasonalIds = new Set(['beaufortSauce','soySauce','cheddarSauce','mapleSauce','longBacon','raclette','beaufort','redOnionPickles','mixCrudites','jalapeno','potatoPancake','baoChicken']);
   const visibleIngredient = (item:Ingredient) => recipe?.category==='Campagnes' || !seasonalIds.has(item.id);
 
 
